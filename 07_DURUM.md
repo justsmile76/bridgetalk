@@ -6,6 +6,12 @@
 - Faz 1: iskelet, CI, dokümanlar (kullanıcı APK'yı kurdu, açıldı)
 - Faz 2: iki düğme (Türkçe konuş / Speak English) -> SpeechRecognizer (offline tercihli, kısmi sonuç) -> ML Kit çeviri (model ilk seferde indirilir) -> TextToSpeech
 
+## Test bulguları (Faz 2)
+- Türkçe -> İngilizce çalıştı. İngilizce konuşmada "dil paketi yüklü değil" hatası: v0.2.1 ile çevrimiçi yedek eklendi.
+
+## APK dağıtımı
+Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
+
 ## Not
 Bulut ortamında Android SDK yok; derleme yalnızca GitHub Actions'ta doğrulanır.
 

@@ -43,7 +43,14 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         tts = TextToSpeech(app) { code -> ttsReady = code == TextToSpeech.SUCCESS }
     }
 
+    private var offlineMode = true
+
     fun startListening(lang: Lang) {
+        offlineMode = true
+        begin(lang)
+    }
+
+    private fun begin(lang: Lang) {
         val ctx = getApplication<Application>()
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
             status = "Bu telefonda konuşma tanıma servisi yok."
@@ -61,7 +68,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offlineMode)
         }
         recognizer?.startListening(intent)
         listening = true
@@ -102,6 +109,16 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onError(error: Int) {
+            // Çevrimdışı dil paketi yoksa bir kez çevrimiçi modla yeniden dene.
+            val offlineMissing = error == 12 || error == 13 ||
+                error == SpeechRecognizer.ERROR_NETWORK ||
+                error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+            if (offlineMode && offlineMissing) {
+                offlineMode = false
+                begin(source)
+                status = "Çevrimdışı ${source.label} paketi yok, internetle dinliyorum..."
+                return
+            }
             listening = false
             status = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
