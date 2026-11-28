@@ -15,6 +15,8 @@
 
 - v0.2.5 testi: otomatik bitişte çeviri hiç gelmiyor. v0.2.6: Durdur çevirir + sonuç gelmezse kısmi metin çevrilir + ekranda "Tanı" satırı (kök neden için).
 
+- v0.2.6 testi (Android 16, ekran görüntüsü): Tanı satırı "başla > hata 11 > başla > hazır > hata 7 > başla > hata 11": servis başlar başlamaz kopuyor. v0.2.7: tanıyıcı yeniden kullanımı + yöntem sırası.
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 

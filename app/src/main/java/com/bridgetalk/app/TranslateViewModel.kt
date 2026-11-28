@@ -2,6 +2,7 @@ package com.bridgetalk.app
 
 import android.app.Application
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -77,7 +78,25 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         translatorFor(from, to).downloadModelIfNeeded(DownloadConditions.Builder().build())
     }
 
-    private var offlineMode = true
+    /** Konuşma tanıma yöntemleri; hata olursa sırayla bir sonrakine geçilir. */
+    private enum class Mode(val label: String) {
+        ON_DEVICE("cihaz-içi"),
+        STD_OFFLINE("standart-offline"),
+        STD_ONLINE("standart-online"),
+    }
+
+    private fun modes(): List<Mode> = buildList {
+        val ctx = getApplication<Application>()
+        if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
+            add(Mode.ON_DEVICE)
+        }
+        add(Mode.STD_OFFLINE)
+        add(Mode.STD_ONLINE)
+    }
+
+    private var mode = Mode.STD_OFFLINE
+    private var recognizerMode: Mode? = null
+    private var workingMode: Mode? = null
     private var retries = 0
     private val handler = Handler(Looper.getMainLooper())
 
@@ -124,7 +143,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         stopAfter = false
         if (stopNow) continuous = false
         if (text.isBlank()) {
-            if (continuous) restartSoon(300) else status = "Durduruldu."
+            if (continuous) restartSoon(500) else status = "Durduruldu."
             return
         }
         heard = text
@@ -141,7 +160,8 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startListening(lang: Lang) {
         continuous = true
-        offlineMode = true
+        val available = modes()
+        mode = workingMode?.takeIf { it in available } ?: available.first()
         retries = 0
         begin(lang, clear = true)
     }
@@ -186,20 +206,24 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             translated = ""
         }
         handler.removeCallbacks(endpoint)
-        recognizer?.destroy()
-        recognizer = SpeechRecognizer.createSpeechRecognizer(ctx).apply {
-            setRecognitionListener(listener)
+        // Aynı yöntemle çalışan tanıyıcıyı yeniden kullan; sürekli yok edip oluşturmak servisi koparıyor (hata 11).
+        if (recognizer == null || recognizerMode != mode) {
+            recognizer?.destroy()
+            recognizer = if (mode == Mode.ON_DEVICE && Build.VERSION.SDK_INT >= 33) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(ctx)
+            }.apply { setRecognitionListener(listener) }
+            recognizerMode = mode
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offlineMode)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, mode == Mode.STD_OFFLINE)
         }
         recognizer?.startListening(intent)
-        dbg("başla(${if (offlineMode) "offline" else "online"})")
+        dbg("başla(${mode.label})")
         listening = true
         status = "Dinliyorum (${lang.label})..."
     }
@@ -230,6 +254,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             handler.removeCallbacks(endpoint)
             if (!continuous && !waitingFinal) return
             retries = 0
+            workingMode = mode
             val text = results
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
@@ -245,25 +270,39 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
             if (!continuous) return
-            // Çevrimdışı paket yoksa (12, 13), ağ hatası veya servis kopması (11):
-            // kısa gecikmeyle, çevrimiçi modla en fazla 2 kez yeniden dene.
-            val retryable = error == 11 || error == 12 || error == 13 ||
+            // Servis koptu (11), dil paketi yok (12, 13) veya ağ hatası:
+            // önce taze tanıyıcıyla bir kez dene, olmazsa sıradaki yönteme geç.
+            val recoverable = error == 11 || error == 12 || error == 13 ||
                 error == SpeechRecognizer.ERROR_NETWORK ||
                 error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
-            if (retryable && retries < 2) {
-                retries++
-                offlineMode = false
-                status = "Tanıyıcı yeniden başlatılıyor, internetle dinleyeceğim..."
+            if (recoverable) {
                 val lang = source
-                handler.postDelayed({ begin(lang) }, 400)
-                return
+                if (error == 11 && retries < 1) {
+                    retries++
+                    status = "Tanıyıcı servisi koptu, yeniden bağlanıyorum..."
+                    handler.postDelayed({
+                        recognizer?.destroy()
+                        recognizer = null
+                        if (continuous) begin(lang, clear = false)
+                    }, 1000)
+                    return
+                }
+                val list = modes()
+                val next = list.getOrNull(list.indexOf(mode) + 1)
+                if (next != null) {
+                    mode = next
+                    retries = 0
+                    status = "Başka tanıma yöntemi deniyorum (${next.label})..."
+                    handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 800)
+                    return
+                }
             }
             listening = false
             // Sessizlik / eşleşme yok / meşgul: sürekli modda sessizce yeniden dinle.
             if (error == SpeechRecognizer.ERROR_NO_MATCH ||
                 error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
             ) {
-                restartSoon(300)
+                restartSoon(500)
                 return
             }
             if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
