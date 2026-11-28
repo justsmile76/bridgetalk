@@ -79,6 +79,9 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         Text("Okuma hızı: ${"%.1f".format(vm.speechRate)}x", style = MaterialTheme.typography.labelLarge)
         Slider(value = vm.speechRate, onValueChange = vm::setRate, valueRange = 0.5f..1.2f)
 
+        Text("Susma bekleme süresi: ${"%.1f".format(vm.silenceMs / 1000)} sn (bu kadar susarsan cümle bitmiş sayılır)", style = MaterialTheme.typography.labelLarge)
+        Slider(value = vm.silenceMs, onValueChange = vm::setSilence, valueRange = 600f..2500f)
+
         Spacer(Modifier.height(8.dp))
         Text("Duyulan (${vm.source.label})", style = MaterialTheme.typography.labelLarge)
         Text(vm.heard.ifBlank { "—" }, style = MaterialTheme.typography.titleLarge)

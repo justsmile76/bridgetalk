@@ -39,6 +39,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var speechRate by mutableStateOf(0.8f)
         private set
+    /** Konuşma bitti sayılması için sessizlik süresi (ms). */
+    var silenceMs by mutableStateOf(1200f)
+        private set
     /** Sürekli dinleme açık mı (dinleme, çeviri veya okuma sırasında true). */
     var continuous by mutableStateOf(false)
         private set
@@ -74,6 +77,15 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private var offlineMode = true
     private var retries = 0
     private val handler = Handler(Looper.getMainLooper())
+
+    // Kendi bitiş tespitimiz: metin silenceMs boyunca değişmezse dinlemeyi bitirip sonucu iste.
+    private val endpoint = Runnable {
+        if (continuous && listening && heard.isNotBlank()) recognizer?.stopListening()
+    }
+
+    fun setSilence(ms: Float) {
+        silenceMs = ms
+    }
 
     fun setRate(rate: Float) {
         speechRate = rate
@@ -114,6 +126,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             heard = ""
             translated = ""
         }
+        handler.removeCallbacks(endpoint)
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(ctx).apply {
             setRecognitionListener(listener)
@@ -123,6 +136,8 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offlineMode)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
         }
         recognizer?.startListening(intent)
         listening = true
@@ -142,10 +157,15 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             val text = partialResults
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
-            if (!text.isNullOrBlank()) heard = text
+            if (!text.isNullOrBlank()) {
+                heard = text
+                handler.removeCallbacks(endpoint)
+                handler.postDelayed(endpoint, silenceMs.toLong())
+            }
         }
 
         override fun onResults(results: Bundle?) {
+            handler.removeCallbacks(endpoint)
             if (!continuous) return
             listening = false
             retries = 0
@@ -161,6 +181,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onError(error: Int) {
+            handler.removeCallbacks(endpoint)
             if (!continuous) return
             // Çevrimdışı paket yoksa (12, 13), ağ hatası veya servis kopması (11):
             // kısa gecikmeyle, çevrimiçi modla en fazla 2 kez yeniden dene.
