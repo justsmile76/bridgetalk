@@ -1,19 +1,21 @@
 # Durum
 
-**Güncel faz:** 1 - Repo iskeleti (kod yazıldı, CI derlemesi doğrulanacak)
+**Güncel faz:** 2 - Tek telefon prototipi (kod yazıldı, CI ve kullanıcı testi bekleniyor)
 
-## Yapıldı
-- Android projesi (Kotlin, Compose, minSdk 26), boş ekran
-- Gradle wrapper 8.9, GitHub Actions ile debug APK
-- CLAUDE.md, README, .gitignore, yol planı
+## Tamamlanan
+- Faz 1: iskelet, CI, dokümanlar (kullanıcı APK'yı kurdu, açıldı)
+- Faz 2: iki düğme (Türkçe konuş / Speak English) -> SpeechRecognizer (offline tercihli, kısmi sonuç) -> ML Kit çeviri (model ilk seferde indirilir) -> TextToSpeech
 
 ## Not
 Bulut ortamında Android SDK yok; derleme yalnızca GitHub Actions'ta doğrulanır.
 
-## Kullanıcı testi (Faz 1)
-1. GitHub > Actions: son çalışma yeşil mi?
-2. Artifact'taki APK telefona kuruluyor mu, "Bridgetalk" ekranı açılıyor mu?
-Sonucu bildir.
+## Kullanıcı testi (Faz 2)
+APK: GitHub > Actions > faz-2-prototip çalışması > Artifacts. İlk açılışta mikrofon izni ver, internet açık olsun (çeviri modeli ~30 MB iner).
+1. Türkçe düğmesine bas, Türkçe bir cümle söyle: "Duyulan" kutusunda doğru çıkıyor mu?
+2. İngilizce çeviri doğru mu, telefon sesli okuyor mu?
+3. İngilizce düğmesiyle ters yönü dene.
+4. Uçak modunda (modeller inince) çalışıyor mu?
+5. Hata mesajı çıkarsa tam metnini yaz.
 
 ## Sıradaki
-Faz 2 - tek telefonda prototip (STT -> çeviri -> TTS)
+Faz 3 - Nearby Connections ile iki telefon eşleştirme

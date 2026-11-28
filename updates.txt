@@ -1,1 +1,2 @@
 2026-11-28  Faz 1: iskelet, CI, dokümanlar eklendi. Derleme doğrulaması bekliyor.
+2026-11-28  Faz 2: tek telefonda STT -> ML Kit çeviri -> TTS prototipi eklendi (v0.2.0). CI ve cihaz testi bekliyor.
