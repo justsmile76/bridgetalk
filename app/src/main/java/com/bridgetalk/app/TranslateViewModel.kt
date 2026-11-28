@@ -3,6 +3,8 @@ package com.bridgetalk.app
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -33,6 +35,8 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var listening by mutableStateOf(false)
         private set
+    var speechRate by mutableStateOf(0.8f)
+        private set
 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -44,9 +48,16 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var offlineMode = true
+    private var retries = 0
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun setRate(rate: Float) {
+        speechRate = rate
+    }
 
     fun startListening(lang: Lang) {
         offlineMode = true
+        retries = 0
         begin(lang)
     }
 
@@ -109,14 +120,17 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onError(error: Int) {
-            // Çevrimdışı dil paketi yoksa bir kez çevrimiçi modla yeniden dene.
-            val offlineMissing = error == 12 || error == 13 ||
+            // Çevrimdışı paket yoksa (12, 13), ağ hatası veya servis kopması (11):
+            // kısa gecikmeyle, çevrimiçi modla en fazla 2 kez yeniden dene.
+            val retryable = error == 11 || error == 12 || error == 13 ||
                 error == SpeechRecognizer.ERROR_NETWORK ||
                 error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
-            if (offlineMode && offlineMissing) {
+            if (retryable && retries < 2) {
+                retries++
                 offlineMode = false
-                begin(source)
-                status = "Çevrimdışı ${source.label} paketi yok, internetle dinliyorum..."
+                status = "Tanıyıcı yeniden başlatılıyor, internetle dinleyeceğim..."
+                val lang = source
+                handler.postDelayed({ begin(lang) }, 400)
                 return
             }
             listening = false
@@ -127,6 +141,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Ağ hatası (çevrimdışı dil paketi yüklü olmayabilir)."
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Tanıyıcı meşgul, tekrar dene."
+                11 -> "Konuşma tanıma servisi koptu (kod 11). Telefonda Google uygulamasını güncelleyip tekrar dene."
                 12, 13 -> "${source.label} konuşma tanıma bu telefonda yüklü değil (dil paketi indir)."
                 else -> "Konuşma tanıma hatası (kod $error)."
             }
@@ -176,11 +191,13 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             status = "${lang.label} ses verisi yüklü değil (telefon ayarlarından indir)."
             return
         }
+        engine.setSpeechRate(speechRate)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bridgetalk")
         status = "Bitti. Tekrar konuşabilirsin."
     }
 
     override fun onCleared() {
+        handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         tts?.shutdown()
         translators.values.forEach { it.close() }

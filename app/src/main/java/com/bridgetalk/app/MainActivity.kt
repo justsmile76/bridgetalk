@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +75,9 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         if (vm.listening) {
             Button(onClick = vm::stopListening, modifier = Modifier.fillMaxWidth()) { Text("Durdur") }
         }
+
+        Text("Okuma hızı: ${"%.1f".format(vm.speechRate)}x", style = MaterialTheme.typography.labelLarge)
+        Slider(value = vm.speechRate, onValueChange = vm::setRate, valueRange = 0.5f..1.2f)
 
         Spacer(Modifier.height(8.dp))
         Text("Duyulan (${vm.source.label})", style = MaterialTheme.typography.labelLarge)

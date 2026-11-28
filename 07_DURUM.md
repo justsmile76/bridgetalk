@@ -9,6 +9,8 @@
 ## Test bulguları (Faz 2)
 - Türkçe -> İngilizce çalıştı. İngilizce konuşmada "dil paketi yüklü değil" hatası: v0.2.1 ile çevrimiçi yedek eklendi.
 
+- v0.2.2 testi: Türkçe->İngilizce çalıştı ama sesli okuma çok hızlı; İngilizce düğmesi "Konuşma hatası (11)" verdi. v0.2.3: okuma hızı 0.8x + kaydırıcı, hata 11 için gecikmeli yeniden deneme.
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 
