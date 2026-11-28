@@ -87,5 +87,7 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         Text(vm.heard.ifBlank { "—" }, style = MaterialTheme.typography.titleLarge)
         Text("Çeviri (${vm.source.other.label})", style = MaterialTheme.typography.labelLarge)
         Text(vm.translated.ifBlank { "—" }, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(16.dp))
+        Text("Tanı: ${vm.debug.ifBlank { "—" }}", style = MaterialTheme.typography.labelSmall)
     }
 }

@@ -42,6 +42,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     /** Konuşma bitti sayılması için sessizlik süresi (ms). */
     var silenceMs by mutableStateOf(1200f)
         private set
+    /** Tanı satırı: son tanıyıcı olayları (hata ayıklama için). */
+    var debug by mutableStateOf("")
+        private set
     /** Sürekli dinleme açık mı (dinleme, çeviri veya okuma sırasında true). */
     var continuous by mutableStateOf(false)
         private set
@@ -78,9 +81,54 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private var retries = 0
     private val handler = Handler(Looper.getMainLooper())
 
-    // Kendi bitiş tespitimiz: metin silenceMs boyunca değişmezse dinlemeyi bitirip sonucu iste.
+    private val events = ArrayDeque<String>()
+    private fun dbg(msg: String) {
+        events.addLast(msg)
+        while (events.size > 8) events.removeFirst()
+        debug = events.joinToString(" > ")
+    }
+
+    // Kendi bitiş tespitimiz: metin silenceMs boyunca değişmezse sonucu iste.
     private val endpoint = Runnable {
-        if (continuous && listening && heard.isNotBlank()) recognizer?.stopListening()
+        if (continuous && listening && heard.isNotBlank() && !waitingFinal) {
+            dbg("sessizlik: bitir")
+            requestFinal(stop = false)
+        }
+    }
+
+    private var waitingFinal = false
+    private var stopAfter = false
+
+    // Tanıyıcı stopListening'den sonra sonuç vermezse eldeki kısmi metni çevir.
+    private val fallback = Runnable {
+        if (waitingFinal) {
+            dbg("sonuç gelmedi: kısmi metin")
+            recognizer?.cancel()
+            finishWith(heard)
+        }
+    }
+
+    private fun requestFinal(stop: Boolean) {
+        waitingFinal = true
+        stopAfter = stop
+        recognizer?.stopListening()
+        handler.postDelayed(fallback, 1500)
+    }
+
+    private fun finishWith(text: String) {
+        handler.removeCallbacks(fallback)
+        handler.removeCallbacks(endpoint)
+        waitingFinal = false
+        listening = false
+        val stopNow = stopAfter
+        stopAfter = false
+        if (stopNow) continuous = false
+        if (text.isBlank()) {
+            if (continuous) restartSoon(300) else status = "Durduruldu."
+            return
+        }
+        heard = text
+        translate(text, source)
     }
 
     fun setSilence(ms: Float) {
@@ -98,9 +146,20 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         begin(lang, clear = true)
     }
 
-    /** Sürekli dinlemeyi tamamen durdurur. */
+    /** Durdur: o ana kadar söylenenleri çevirip sonra durur; çevirecek metin yoksa hemen durur. */
     fun stopAll() {
+        if (listening && heard.isNotBlank() && !waitingFinal) {
+            status = "Bitiriliyor, çeviriyorum..."
+            requestFinal(stop = true)
+            return
+        }
+        hardStop()
+    }
+
+    private fun hardStop() {
         continuous = false
+        waitingFinal = false
+        stopAfter = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
@@ -140,16 +199,18 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
         }
         recognizer?.startListening(intent)
+        dbg("başla(${if (offlineMode) "offline" else "online"})")
         listening = true
         status = "Dinliyorum (${lang.label})..."
     }
 
     private val listener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
-        override fun onBeginningOfSpeech() {}
+        override fun onReadyForSpeech(params: Bundle?) { dbg("hazır") }
+        override fun onBeginningOfSpeech() { dbg("ses başladı") }
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {
+            dbg("ses bitti")
             status = "Anlaşılıyor..."
         }
 
@@ -158,6 +219,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
             if (!text.isNullOrBlank()) {
+                if (heard.isBlank()) dbg("kısmi sonuç geldi")
                 heard = text
                 handler.removeCallbacks(endpoint)
                 handler.postDelayed(endpoint, silenceMs.toLong())
@@ -166,22 +228,22 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
         override fun onResults(results: Bundle?) {
             handler.removeCallbacks(endpoint)
-            if (!continuous) return
-            listening = false
+            if (!continuous && !waitingFinal) return
             retries = 0
             val text = results
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
-            if (text.isNullOrBlank()) {
-                restartSoon(300) // sessizlik: dinlemeye devam
-                return
-            }
-            heard = text
-            translate(text, source)
+            dbg("sonuç: ${if (text.isNullOrBlank()) "boş" else "var"}")
+            finishWith(if (text.isNullOrBlank() && waitingFinal) heard else text.orEmpty())
         }
 
         override fun onError(error: Int) {
             handler.removeCallbacks(endpoint)
+            dbg("hata $error")
+            if (waitingFinal) {
+                finishWith(heard)
+                return
+            }
             if (!continuous) return
             // Çevrimdışı paket yoksa (12, 13), ağ hatası veya servis kopması (11):
             // kısa gecikmeyle, çevrimiçi modla en fazla 2 kez yeniden dene.

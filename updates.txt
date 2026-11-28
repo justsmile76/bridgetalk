@@ -5,3 +5,4 @@
 2026-11-28  v0.2.3: TTS hızı yavaşlatıldı (varsayılan 0.8x, ekranda kaydırıcı); konuşma tanıma hata 11 için gecikmeli çevrimiçi yeniden deneme.
 2026-11-28  v0.2.4: sürekli dinleme (konuşma bitince çevir+oku, sonra aynı dilde yeniden dinle; Durdur ile biter); çeviri modelleri açılışta arka planda iner. İngilizce konuşma tanıma düzeldi (kullanıcı onayladı).
 2026-11-28  v0.2.5: kendi konuşma-bitti tespiti (metin silenceMs boyunca değişmezse çevir), susma süresi kaydırıcısı (varsayılan 1.2 sn).
+2026-11-28  v0.2.6: 'çeviri hiç gelmiyor' düzeltmesi: Durdur artık eldeki metni çevirir; stopListening sonrası sonuç gelmezse 1.5 sn sonra kısmi metin çevrilir; ekranda tanı satırı eklendi.

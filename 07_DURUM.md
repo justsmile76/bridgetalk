@@ -13,6 +13,8 @@
 
 - v0.2.3 testi: İngilizce düzeldi (Android 16 telefon). İstek: konuşma bitince çeviri otomatik. v0.2.4: sürekli dinleme + model ön indirme.
 
+- v0.2.5 testi: otomatik bitişte çeviri hiç gelmiyor. v0.2.6: Durdur çevirir + sonuç gelmezse kısmi metin çevrilir + ekranda "Tanı" satırı (kök neden için).
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 
