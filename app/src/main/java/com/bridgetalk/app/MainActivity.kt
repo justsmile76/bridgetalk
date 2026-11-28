@@ -66,14 +66,14 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         Text("Bridgetalk – Faz 2", style = MaterialTheme.typography.headlineMedium)
         Text(vm.status, style = MaterialTheme.typography.bodyMedium)
 
-        Button(onClick = { talk(Lang.TR) }, enabled = !vm.listening, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+        Button(onClick = { talk(Lang.TR) }, enabled = !vm.continuous, modifier = Modifier.fillMaxWidth().height(64.dp)) {
             Text("Türkçe konuş → English")
         }
-        Button(onClick = { talk(Lang.EN) }, enabled = !vm.listening, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+        Button(onClick = { talk(Lang.EN) }, enabled = !vm.continuous, modifier = Modifier.fillMaxWidth().height(64.dp)) {
             Text("Speak English → Türkçe")
         }
-        if (vm.listening) {
-            Button(onClick = vm::stopListening, modifier = Modifier.fillMaxWidth()) { Text("Durdur") }
+        if (vm.continuous) {
+            Button(onClick = vm::stopAll, modifier = Modifier.fillMaxWidth()) { Text("Durdur") }
         }
 
         Text("Okuma hızı: ${"%.1f".format(vm.speechRate)}x", style = MaterialTheme.typography.labelLarge)

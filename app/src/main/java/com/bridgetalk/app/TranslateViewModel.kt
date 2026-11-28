@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import java.util.Locale
 
 /**
  * Faz 2: tek telefonda konuşma tanıma -> çeviri -> sesli okuma.
+ * Sürekli dinleme: okuma bitince aynı dilde yeniden dinler; [stopAll] ile durur.
  * Tüm metotlar ana (UI) iş parçacığından çağrılmalıdır.
  */
 class TranslateViewModel(app: Application) : AndroidViewModel(app) {
@@ -37,6 +39,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var speechRate by mutableStateOf(0.8f)
         private set
+    /** Sürekli dinleme açık mı (dinleme, çeviri veya okuma sırasında true). */
+    var continuous by mutableStateOf(false)
+        private set
 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -44,7 +49,26 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private val translators = HashMap<String, Translator>()
 
     init {
-        tts = TextToSpeech(app) { code -> ttsReady = code == TextToSpeech.SUCCESS }
+        tts = TextToSpeech(app) { code ->
+            ttsReady = code == TextToSpeech.SUCCESS
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    handler.post { restartSoon(400) }
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    handler.post { restartSoon(400) }
+                }
+            })
+        }
+        // Çeviri modellerini uygulama açılınca arka planda indir (sessizce).
+        prefetch(Lang.TR, Lang.EN)
+        prefetch(Lang.EN, Lang.TR)
+    }
+
+    private fun prefetch(from: Lang, to: Lang) {
+        translatorFor(from, to).downloadModelIfNeeded(DownloadConditions.Builder().build())
     }
 
     private var offlineMode = true
@@ -56,12 +80,29 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startListening(lang: Lang) {
+        continuous = true
         offlineMode = true
         retries = 0
-        begin(lang)
+        begin(lang, clear = true)
     }
 
-    private fun begin(lang: Lang) {
+    /** Sürekli dinlemeyi tamamen durdurur. */
+    fun stopAll() {
+        continuous = false
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.destroy()
+        recognizer = null
+        tts?.stop()
+        listening = false
+        status = "Durduruldu. Bir düğmeye basıp tekrar başlat."
+    }
+
+    private fun restartSoon(delayMs: Long) {
+        if (!continuous) return
+        handler.postDelayed({ if (continuous) begin(source, clear = false) }, delayMs)
+    }
+
+    private fun begin(lang: Lang, clear: Boolean = true) {
         val ctx = getApplication<Application>()
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
             status = "Bu telefonda konuşma tanıma servisi yok."
@@ -69,8 +110,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
         tts?.stop() // kendi sesimizi dinlememek için
         source = lang
-        heard = ""
-        translated = ""
+        if (clear) {
+            heard = ""
+            translated = ""
+        }
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(ctx).apply {
             setRecognitionListener(listener)
@@ -84,10 +127,6 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         recognizer?.startListening(intent)
         listening = true
         status = "Dinliyorum (${lang.label})..."
-    }
-
-    fun stopListening() {
-        recognizer?.stopListening()
     }
 
     private val listener = object : RecognitionListener {
@@ -107,12 +146,14 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onResults(results: Bundle?) {
+            if (!continuous) return
             listening = false
+            retries = 0
             val text = results
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
             if (text.isNullOrBlank()) {
-                status = "Bir şey duyulmadı, tekrar dene."
+                restartSoon(300) // sessizlik: dinlemeye devam
                 return
             }
             heard = text
@@ -120,6 +161,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onError(error: Int) {
+            if (!continuous) return
             // Çevrimdışı paket yoksa (12, 13), ağ hatası veya servis kopması (11):
             // kısa gecikmeyle, çevrimiçi modla en fazla 2 kez yeniden dene.
             val retryable = error == 11 || error == 12 || error == 13 ||
@@ -134,6 +176,18 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
             listening = false
+            // Sessizlik / eşleşme yok / meşgul: sürekli modda sessizce yeniden dinle.
+            if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            ) {
+                restartSoon(300)
+                return
+            }
+            if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                restartSoon(800)
+                return
+            }
+            continuous = false // diğer hatalarda döngüye girmemek için dur
             status = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Bir şey duyulmadı, tekrar dene."
@@ -173,9 +227,13 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                         status = "Okunuyor (${to.label})..."
                         speak(out, to)
                     }
-                    .addOnFailureListener { status = "Çeviri hatası: ${it.message}" }
+                    .addOnFailureListener {
+                        continuous = false
+                        status = "Çeviri hatası: ${it.message}"
+                    }
             }
             .addOnFailureListener {
+                continuous = false
                 status = "Model indirilemedi (internet gerekli): ${it.message}"
             }
     }
@@ -183,17 +241,19 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private fun speak(text: String, lang: Lang) {
         val engine = tts
         if (engine == null || !ttsReady) {
+            continuous = false
             status = "Sesli okuma henüz hazır değil."
             return
         }
         val r = engine.setLanguage(Locale.forLanguageTag(lang.tag))
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            continuous = false
             status = "${lang.label} ses verisi yüklü değil (telefon ayarlarından indir)."
             return
         }
         engine.setSpeechRate(speechRate)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bridgetalk")
-        status = "Bitti. Tekrar konuşabilirsin."
+        status = "Okunuyor (${lang.label}). Bitince ${source.label} dinlemeye devam ederim."
     }
 
     override fun onCleared() {

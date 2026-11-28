@@ -11,6 +11,8 @@
 
 - v0.2.2 testi: Türkçe->İngilizce çalıştı ama sesli okuma çok hızlı; İngilizce düğmesi "Konuşma hatası (11)" verdi. v0.2.3: okuma hızı 0.8x + kaydırıcı, hata 11 için gecikmeli yeniden deneme.
 
+- v0.2.3 testi: İngilizce düzeldi (Android 16 telefon). İstek: konuşma bitince çeviri otomatik. v0.2.4: sürekli dinleme + model ön indirme.
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 
