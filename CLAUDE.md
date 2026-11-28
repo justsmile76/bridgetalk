@@ -1,0 +1,13 @@
+# Bridgetalk - Çalışma Kuralları
+
+Android'de iki telefon arası gerçek zamanlı konuşma çevirisi (başlangıç: Türkçe <-> İngilizce).
+
+## Kurallar
+- Dil: Kotlin + Jetpack Compose. minSdk 26. Paket: `com.bridgetalk.app`.
+- Offline öncelikli: ML Kit Translate, Android SpeechRecognizer, TextToSpeech. Bulut yalnızca isteğe bağlı yedek.
+- Telefonlar arası yalnızca METİN gider (Nearby Connections); ses gitmez.
+- Her fazın sonunda `07_DURUM.md` ve `updates.txt` güncellenir.
+- Faz bitince kullanıcının elle test sonuçları beklenir; sonraki faza onsuz geçilmez.
+- Gizli anahtar, keystore, `local.properties` repoya girmez.
+- Kullanıcıya Türkçe yanıt verilir.
+- Plan: `docs/YOL_PLANI.md`. Durum: `07_DURUM.md`.
