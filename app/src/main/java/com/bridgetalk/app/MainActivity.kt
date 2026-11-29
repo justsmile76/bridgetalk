@@ -22,6 +22,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -113,6 +115,7 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         }
         VoicePicker(vm, Lang.TR)
         VoicePicker(vm, Lang.EN)
+        NamesSection(vm)
 
         Spacer(Modifier.height(8.dp))
         Text("Duyulan (${vm.source.label})", style = MaterialTheme.typography.labelLarge)
@@ -169,6 +172,34 @@ private fun VoicePicker(vm: TranslateViewModel, lang: Lang) {
                 }
             }
             Button(onClick = { vm.previewVoice(lang) }, enabled = options.isNotEmpty()) { Text("Dene") }
+        }
+    }
+}
+
+@Composable
+private fun NamesSection(vm: TranslateViewModel) {
+    var field by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Çevrilmeyecek isimler", style = MaterialTheme.typography.labelLarge)
+        Text(
+            "Barış, Umut gibi hem isim hem sözcük olanları ekle; çeviride olduğu gibi kalsın.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = field,
+                onValueChange = { field = it },
+                singleLine = true,
+                label = { Text("İsim") },
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { vm.addName(field); field = "" }, enabled = field.isNotBlank()) { Text("Ekle") }
+        }
+        vm.protectedNames.forEach { n ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(n, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                TextButton(onClick = { vm.removeName(n) }) { Text("Sil") }
+            }
         }
     }
 }

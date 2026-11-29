@@ -47,4 +47,29 @@ class GlossaryTest {
         assertEquals("hey my friend how are you", Glossary.prepare("hey dude what's up", false))
         assertEquals("i want to go", Glossary.prepare("I wanna go", false).lowercase())
     }
+
+    @Test fun protectedNameIsHiddenAndRestored() {
+        val p = Glossary.protect("arkadaşım barış okula gitti", listOf("Barış"), true)
+        assertEquals("arkadaşım Zorvan okula gitti", p.text)
+        assertEquals("My friend Barış went to school", p.restore("My friend Zorvan went to school"))
+    }
+
+    @Test fun protectedNameKeepsTurkishSuffix() {
+        assertEquals("Zorvan'a gittim", Glossary.protect("barışa gittim", listOf("Barış"), true).text)
+        assertEquals("Zorvan'ın evi", Glossary.protect("Barış'ın evi", listOf("Barış"), true).text)
+    }
+
+    @Test fun protectDoesNotTouchLongerWords() {
+        assertEquals("barışçıl insanlar", Glossary.protect("barışçıl insanlar", listOf("Barış"), true).text)
+    }
+
+    @Test fun protectEnglishPossessive() {
+        val p = Glossary.protect("Hope's car is here", listOf("Hope"), false)
+        assertEquals("Zorvan's car is here", p.text)
+        assertEquals("Hope's araba burada", p.restore("Zorvan's araba burada"))
+    }
+
+    @Test fun noNamesNoChange() {
+        assertEquals("merhaba", Glossary.protect("merhaba", emptyList(), true).text)
+    }
 }

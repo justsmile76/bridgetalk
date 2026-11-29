@@ -148,4 +148,44 @@ object Glossary {
         for ((re, to) in if (fromTurkish) trRewrites else enRewrites) out = re.replace(out, to)
         return out
     }
+
+    // --- Korunan isimler: Barış/Umut gibi hem isim hem sözcük olanlar çevrilmesin ---
+
+    /** Modele giden metin ([text]) ve çeviri çıktısındaki yer tutucuları isimlere geri koyan [restore]. */
+    class Protected(val text: String, private val back: List<Pair<String, String>>) {
+        fun restore(out: String): String {
+            var r = out
+            for ((ph, name) in back) {
+                r = Regex(Regex.escape(ph), RegexOption.IGNORE_CASE).replace(r, Regex.escapeReplacement(name))
+            }
+            return r
+        }
+    }
+
+    // Model bunları bilinmeyen özel isim sayıp olduğu gibi bırakır.
+    private val placeholders = listOf(
+        "Zorvan", "Kelmir", "Tavrin", "Belsor", "Yumeko", "Drakel", "Mirvan", "Sotrel",
+    )
+    private const val TR_SUFFIX =
+        "(?:ya|ye|yı|yi|yu|yü|nın|nin|nun|nün|dan|den|tan|ten|da|de|ta|te|yla|yle|la|le|ın|in|un|ün|ım|im|um|üm|a|e|ı|i|u|ü)"
+
+    /** Listedeki isimleri yer tutucuyla değiştirir; Türkçe ekleri ("barışa", "Barış'ın") ve İngilizce 's korunur. */
+    fun protect(text: String, names: List<String>, fromTurkish: Boolean): Protected {
+        var out = text
+        val back = mutableListOf<Pair<String, String>>()
+        names.map { it.trim() }.filter { it.isNotEmpty() }.take(placeholders.size)
+            .forEachIndexed { i, name ->
+                val ph = placeholders[i]
+                val suffix = if (fromTurkish) "['’]?($TR_SUFFIX)?" else "(['’]s)?"
+                val re = Regex("(?<![\\p{L}])" + Regex.escape(name) + suffix + "(?![\\p{L}])", opts)
+                var hit = false
+                out = re.replace(out) { m ->
+                    hit = true
+                    val suf = m.groups[1]?.value.orEmpty()
+                    ph + if (suf.isEmpty()) "" else if (fromTurkish) "'$suf" else suf
+                }
+                if (hit) back.add(ph to name)
+            }
+        return Protected(out, back)
+    }
 }

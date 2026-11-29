@@ -63,6 +63,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     /** Araya girme: okurken konuşmaya başlarsan okuma durur. */
     var bargeIn by mutableStateOf(false)
         private set
+    /** Çevrilmeyecek özel isimler (Barış gibi hem isim hem sözcük olanlar). */
+    var protectedNames by mutableStateOf(listOf("Barış"))
+        private set
     /** Çeviri modellerinin indirme durumu (ilk açılışta uzun sürebilir). */
     var modelStatus by mutableStateOf("Çeviri modelleri: indiriliyor (ilk açılışta ~1 dk sürebilir)...")
         private set
@@ -184,6 +187,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         loadHistory()
         transport.onReceive = ::receive
         bargeIn = prefs.getBoolean("barge", false)
+        prefs.getString("names", null)?.let { saved ->
+            protectedNames = saved.split("|").map { it.trim() }.filter { it.isNotEmpty() }
+        }
         Lang.values().forEach { l ->
             prefs.getString("voice_${l.name}", null)?.let { selectedVoice = selectedVoice + (l to it) }
         }
@@ -562,8 +568,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             .addOnSuccessListener {
                 status = "Çevriliyor..."
                 dbg("çeviri: model hazır")
-                translator.translate(prepared)
-                    .addOnSuccessListener { out -> onTranslated(out, stamp, to) }
+                val prot = Glossary.protect(prepared, protectedNames, from == Lang.TR)
+                if (prot.text != prepared) dbg("isim korundu")
+                translator.translate(prot.text)
+                    .addOnSuccessListener { out -> onTranslated(prot.restore(out), stamp, to) }
                     .addOnFailureListener {
                         dbg("çeviri hatası")
                         continuous = false
@@ -647,6 +655,22 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             else "Hello, I am Bridgetalk. This is how I sound.",
             TextToSpeech.QUEUE_FLUSH, null, "preview",
         )
+    }
+
+    fun addName(name: String) {
+        val n = name.trim()
+        if (n.isEmpty() || protectedNames.size >= 8 || protectedNames.any { it.equals(n, ignoreCase = true) }) return
+        protectedNames = protectedNames + n
+        saveNames()
+    }
+
+    fun removeName(name: String) {
+        protectedNames = protectedNames - name
+        saveNames()
+    }
+
+    private fun saveNames() {
+        prefs.edit().putString("names", protectedNames.joinToString("|")).apply()
     }
 
     fun updateBargeIn(on: Boolean) {
