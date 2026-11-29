@@ -9,3 +9,4 @@
 2026-11-28  v0.2.7: hata 11 kök neden (tanıyıcıyı sürekli yok edip oluşturma) düzeltildi: tanıyıcı yeniden kullanılıyor, kopmada 1 sn sonra tek yeniden deneme, sonra yöntem sırası cihaz-içi > standart-offline > standart-online; çalışan yöntem hatırlanır. Tanıyıcı sessizlik extra'ları kaldırıldı.
 2026-11-29  v0.2.8: tanıma yöntemi dil başına kalıcı hatırlanır; çeviri adımları tanı satırında; çeviri modeli indirme durumu ekranda; onEndOfSpeech durum yazısını ezmez.
 2026-11-29  v0.2.9: sabit debug keystore (app/debug.keystore) eklendi; sonraki sürümler üstüne kurulur. İlk geçişte eski uygulama bir kez kaldırılmalı.
+2026-11-29  v0.2.10: cihaz-içi tanıyıcıda dil paketi yoksa (12/13) Android 14+'ta triggerModelDownload ile paket uygulama içinden indirilir. Türkçe v0.2.9'da çalıştı; İngilizce standart-online'da hata 7 veriyordu.

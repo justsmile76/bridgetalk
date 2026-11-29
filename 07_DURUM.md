@@ -22,6 +22,8 @@
 
 - v0.2.9: sabit debug imzası. Bu sürümden itibaren güncellemeler üstüne kurulur (veri ve modeller korunur). Eski (rastgele imzalı) sürümden geçişte uygulamayı BİR KEZ kaldırmak gerekir. Kaldırıp yeniden kurunca Android uygulama verisini siler: çeviri modelleri (~60 MB) ve hatırlanan tanıma yöntemi sıfırlanır; uygulama açılınca modelleri kendi indirir (ekranda durum satırı).
 
+- v0.2.9 testi: Türkçe çalıştı (cihaz-içi). İngilizce: cihaz-içi paketi yok (13), standart-online ses duyuyor ama kısmi sonuç yok, hata 7. v0.2.10: İngilizce cihaz-içi paketi triggerModelDownload ile indirilir (Android 14+).
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 

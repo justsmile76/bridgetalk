@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -21,6 +22,7 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.common.model.DownloadConditions
 import java.util.Locale
+import java.util.concurrent.Executor
 
 /**
  * Faz 2: tek telefonda konuşma tanıma -> çeviri -> sesli okuma.
@@ -218,6 +220,66 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         handler.postDelayed({ if (continuous) begin(source, clear = false) }, delayMs)
     }
 
+    private var lastIntent: Intent? = null
+    private val packTried = HashSet<Lang>()
+
+    private fun buildIntent(lang: Lang): Intent =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, mode == Mode.STD_OFFLINE)
+        }
+
+    /**
+     * Cihaz-içi tanıyıcıda dil paketi yoksa (hata 12/13) Android 14+'ta paketi uygulamanın
+     * içinden indirir; bitince cihaz-içi yöntemle yeniden dener. Olmazsa sıradaki yönteme geçer.
+     */
+    private fun downloadPack(lang: Lang) {
+        val rec = recognizer
+        val intent = lastIntent
+        if (rec == null || intent == null || Build.VERSION.SDK_INT < 34) {
+            fallbackAfterPack(lang)
+            return
+        }
+        dbg("paket indirme isteği")
+        status = "${lang.label} ses tanıma paketi indiriliyor..."
+        rec.triggerModelDownload(
+            intent,
+            Executor { handler.post(it) },
+            object : ModelDownloadListener {
+                override fun onProgress(completedPercent: Int) {
+                    if (continuous) status = "${lang.label} ses tanıma paketi indiriliyor %$completedPercent..."
+                }
+
+                override fun onSuccess() {
+                    if (!continuous) return
+                    dbg("paket hazır")
+                    status = "${lang.label} paketi hazır, dinliyorum..."
+                    mode = Mode.ON_DEVICE
+                    retries = 0
+                    handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 500)
+                }
+
+                override fun onScheduled() {
+                    if (continuous) status = "${lang.label} paketi indirmesi sıraya alındı (Wi-Fi gerekebilir)..."
+                }
+
+                override fun onError(error: Int) {
+                    dbg("paket indirilemedi $error")
+                    if (continuous) fallbackAfterPack(lang)
+                }
+            },
+        )
+    }
+
+    private fun fallbackAfterPack(lang: Lang) {
+        mode = Mode.STD_OFFLINE
+        retries = 0
+        status = "Paket indirilemedi, standart yöntemi deniyorum..."
+        handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 500)
+    }
+
     private fun begin(lang: Lang, clear: Boolean = true) {
         val ctx = getApplication<Application>()
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
@@ -241,12 +303,8 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             }.apply { setRecognitionListener(listener) }
             recognizerMode = mode
         }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, mode == Mode.STD_OFFLINE)
-        }
+        val intent = buildIntent(lang)
+        lastIntent = intent
         recognizer?.startListening(intent)
         dbg("başla(${mode.label})")
         listening = true
@@ -302,6 +360,12 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
             if (recoverable) {
                 val lang = source
+                if ((error == 12 || error == 13) && mode == Mode.ON_DEVICE &&
+                    Build.VERSION.SDK_INT >= 34 && packTried.add(lang)
+                ) {
+                    downloadPack(lang)
+                    return
+                }
                 if (error == 11 && retries < 1) {
                     retries++
                     status = "Tanıyıcı servisi koptu, yeniden bağlanıyorum..."
