@@ -113,7 +113,7 @@ object Glossary {
         return (if (fromTurkish) trToEn else enToTr)[key]
     }
 
-    private val opts = setOf(RegexOption.IGNORE_CASE, RegexOption.UNICODE_CASE)
+    private val opts = setOf(RegexOption.IGNORE_CASE)
     private fun word(w: String) = Regex("(?<![\\p{L}])" + Regex.escape(w) + "(?![\\p{L}])", opts)
 
     // Argo/kısaltma -> standart söyleyiş (model standart dili çok daha iyi çevirir).
