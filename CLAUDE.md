@@ -8,6 +8,6 @@ Android'de iki telefon arası gerçek zamanlı konuşma çevirisi (başlangıç:
 - Telefonlar arası yalnızca METİN gider (Nearby Connections); ses gitmez.
 - Her fazın sonunda `07_DURUM.md` ve `updates.txt` güncellenir.
 - Faz bitince kullanıcının elle test sonuçları beklenir; sonraki faza onsuz geçilmez.
-- Gizli anahtar, keystore, `local.properties` repoya girmez.
+- Gizli anahtar, yayın keystore'u, `local.properties` repoya girmez. TEK İSTİSNA: herkese açık, sabit DEBUG anahtarı `app/debug.keystore` (şifre `android`); CI APK'ları aynı imzayı taşısın diye kullanıcı onayıyla eklendi.
 - Kullanıcıya Türkçe yanıt verilir.
 - Plan: `docs/YOL_PLANI.md`. Durum: `07_DURUM.md`.

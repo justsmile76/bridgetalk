@@ -1,1 +1,13 @@
 2026-11-28  Faz 1: iskelet, CI, dokümanlar eklendi. Derleme doğrulaması bekliyor.
+2026-11-28  Faz 2: tek telefonda STT -> ML Kit çeviri -> TTS prototipi eklendi (v0.2.0). CI ve cihaz testi bekliyor.
+2026-11-28  Faz 2 (v0.2.1): çevrimdışı dil paketi yoksa otomatik çevrimiçi tanımaya geçiş (İngilizce 'dil paketi yüklü değil' hatası). Güncel APK'lar Drive klasörüne yüklenecek.
+2026-11-28  v0.2.2: APK yalnızca arm64+armeabi-v7a (boyut küçüldü); docs/GEREKSINIMLER.md eklendi.
+2026-11-28  v0.2.3: TTS hızı yavaşlatıldı (varsayılan 0.8x, ekranda kaydırıcı); konuşma tanıma hata 11 için gecikmeli çevrimiçi yeniden deneme.
+2026-11-28  v0.2.4: sürekli dinleme (konuşma bitince çevir+oku, sonra aynı dilde yeniden dinle; Durdur ile biter); çeviri modelleri açılışta arka planda iner. İngilizce konuşma tanıma düzeldi (kullanıcı onayladı).
+2026-11-28  v0.2.5: kendi konuşma-bitti tespiti (metin silenceMs boyunca değişmezse çevir), susma süresi kaydırıcısı (varsayılan 1.2 sn).
+2026-11-28  v0.2.6: 'çeviri hiç gelmiyor' düzeltmesi: Durdur artık eldeki metni çevirir; stopListening sonrası sonuç gelmezse 1.5 sn sonra kısmi metin çevrilir; ekranda tanı satırı eklendi.
+2026-11-28  v0.2.7: hata 11 kök neden (tanıyıcıyı sürekli yok edip oluşturma) düzeltildi: tanıyıcı yeniden kullanılıyor, kopmada 1 sn sonra tek yeniden deneme, sonra yöntem sırası cihaz-içi > standart-offline > standart-online; çalışan yöntem hatırlanır. Tanıyıcı sessizlik extra'ları kaldırıldı.
+2026-11-29  v0.2.8: tanıma yöntemi dil başına kalıcı hatırlanır; çeviri adımları tanı satırında; çeviri modeli indirme durumu ekranda; onEndOfSpeech durum yazısını ezmez.
+2026-11-29  v0.2.9: sabit debug keystore (app/debug.keystore) eklendi; sonraki sürümler üstüne kurulur. İlk geçişte eski uygulama bir kez kaldırılmalı.
+2026-11-29  v0.2.10: cihaz-içi tanıyıcıda dil paketi yoksa (12/13) Android 14+'ta triggerModelDownload ile paket uygulama içinden indirilir. Türkçe v0.2.9'da çalıştı; İngilizce standart-online'da hata 7 veriyordu.
+2026-11-29  Faz 2 tamamlandı: kullanıcı testi geçti (Türkçe + English, Android 16). main'e birleştirildi.

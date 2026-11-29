@@ -1,0 +1,481 @@
+package com.bridgetalk.app
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.ModelDownloadListener
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.common.model.DownloadConditions
+import java.util.Locale
+import java.util.concurrent.Executor
+
+/**
+ * Faz 2: tek telefonda konuşma tanıma -> çeviri -> sesli okuma.
+ * Sürekli dinleme: okuma bitince aynı dilde yeniden dinler; [stopAll] ile durur.
+ * Tüm metotlar ana (UI) iş parçacığından çağrılmalıdır.
+ */
+class TranslateViewModel(app: Application) : AndroidViewModel(app) {
+
+    var source by mutableStateOf(Lang.TR)
+        private set
+    var heard by mutableStateOf("")
+        private set
+    var translated by mutableStateOf("")
+        private set
+    var status by mutableStateOf("Hazır. Bir düğmeye basıp konuş.")
+        private set
+    var listening by mutableStateOf(false)
+        private set
+    var speechRate by mutableStateOf(0.8f)
+        private set
+    /** Konuşma bitti sayılması için sessizlik süresi (ms). */
+    var silenceMs by mutableStateOf(1200f)
+        private set
+    /** Çeviri modellerinin indirme durumu (ilk açılışta uzun sürebilir). */
+    var modelStatus by mutableStateOf("Çeviri modelleri: indiriliyor (ilk açılışta ~1 dk sürebilir)...")
+        private set
+    /** Tanı satırı: son tanıyıcı olayları (hata ayıklama için). */
+    var debug by mutableStateOf("")
+        private set
+    /** Sürekli dinleme açık mı (dinleme, çeviri veya okuma sırasında true). */
+    var continuous by mutableStateOf(false)
+        private set
+
+    private var recognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val translators = HashMap<String, Translator>()
+
+    init {
+        tts = TextToSpeech(app) { code ->
+            ttsReady = code == TextToSpeech.SUCCESS
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    handler.post { restartSoon(400) }
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    handler.post { restartSoon(400) }
+                }
+            })
+        }
+        // Çeviri modellerini uygulama açılınca arka planda indir (sessizce).
+        prefetch(Lang.TR, Lang.EN)
+        prefetch(Lang.EN, Lang.TR)
+    }
+
+    private var modelsReady = 0
+
+    private fun prefetch(from: Lang, to: Lang) {
+        translatorFor(from, to).downloadModelIfNeeded(DownloadConditions.Builder().build())
+            .addOnSuccessListener {
+                modelsReady++
+                modelStatus = if (modelsReady >= 2) "Çeviri modelleri: hazır ✓"
+                else "Çeviri modelleri: $modelsReady/2 hazır, diğeri iniyor..."
+            }
+            .addOnFailureListener {
+                modelStatus = "Çeviri modelleri indirilemedi (internet gerekli): ${it.message}"
+            }
+    }
+
+    // Dil başına çalışan tanıma yöntemini kalıcı hatırla (her seferinde baştan denemesin).
+    private val prefs = app.getSharedPreferences("bridgetalk", Context.MODE_PRIVATE)
+
+    private fun savedMode(lang: Lang): Mode? {
+        val name = prefs.getString("mode_${lang.name}", null) ?: return null
+        return Mode.values().firstOrNull { it.name == name }
+    }
+
+    private fun saveMode(lang: Lang, m: Mode) {
+        prefs.edit().putString("mode_${lang.name}", m.name).apply()
+    }
+
+    /** Konuşma tanıma yöntemleri; hata olursa sırayla bir sonrakine geçilir. */
+    private enum class Mode(val label: String) {
+        ON_DEVICE("cihaz-içi"),
+        STD_OFFLINE("standart-offline"),
+        STD_ONLINE("standart-online"),
+    }
+
+    private fun modes(): List<Mode> = buildList {
+        val ctx = getApplication<Application>()
+        if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
+            add(Mode.ON_DEVICE)
+        }
+        add(Mode.STD_OFFLINE)
+        add(Mode.STD_ONLINE)
+    }
+
+    private var mode = Mode.STD_OFFLINE
+    private var recognizerMode: Mode? = null
+    private var retries = 0
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val events = ArrayDeque<String>()
+    private fun dbg(msg: String) {
+        events.addLast(msg)
+        while (events.size > 8) events.removeFirst()
+        debug = events.joinToString(" > ")
+    }
+
+    // Kendi bitiş tespitimiz: metin silenceMs boyunca değişmezse sonucu iste.
+    private val endpoint = Runnable {
+        if (continuous && listening && heard.isNotBlank() && !waitingFinal) {
+            dbg("sessizlik: bitir")
+            requestFinal(stop = false)
+        }
+    }
+
+    private var waitingFinal = false
+    private var stopAfter = false
+
+    // Tanıyıcı stopListening'den sonra sonuç vermezse eldeki kısmi metni çevir.
+    private val fallback = Runnable {
+        if (waitingFinal) {
+            dbg("sonuç gelmedi: kısmi metin")
+            recognizer?.cancel()
+            finishWith(heard)
+        }
+    }
+
+    private fun requestFinal(stop: Boolean) {
+        waitingFinal = true
+        stopAfter = stop
+        recognizer?.stopListening()
+        handler.postDelayed(fallback, 1500)
+    }
+
+    private fun finishWith(text: String) {
+        handler.removeCallbacks(fallback)
+        handler.removeCallbacks(endpoint)
+        waitingFinal = false
+        listening = false
+        val stopNow = stopAfter
+        stopAfter = false
+        if (stopNow) continuous = false
+        if (text.isBlank()) {
+            if (continuous) restartSoon(500) else status = "Durduruldu."
+            return
+        }
+        heard = text
+        translate(text, source)
+    }
+
+    fun setSilence(ms: Float) {
+        silenceMs = ms
+    }
+
+    fun setRate(rate: Float) {
+        speechRate = rate
+    }
+
+    fun startListening(lang: Lang) {
+        continuous = true
+        val available = modes()
+        mode = savedMode(lang)?.takeIf { it in available } ?: available.first()
+        retries = 0
+        begin(lang, clear = true)
+    }
+
+    /** Durdur: o ana kadar söylenenleri çevirip sonra durur; çevirecek metin yoksa hemen durur. */
+    fun stopAll() {
+        if (listening && heard.isNotBlank() && !waitingFinal) {
+            status = "Bitiriliyor, çeviriyorum..."
+            requestFinal(stop = true)
+            return
+        }
+        hardStop()
+    }
+
+    private fun hardStop() {
+        continuous = false
+        waitingFinal = false
+        stopAfter = false
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.destroy()
+        recognizer = null
+        tts?.stop()
+        listening = false
+        status = "Durduruldu. Bir düğmeye basıp tekrar başlat."
+    }
+
+    private fun restartSoon(delayMs: Long) {
+        if (!continuous) return
+        handler.postDelayed({ if (continuous) begin(source, clear = false) }, delayMs)
+    }
+
+    private var lastIntent: Intent? = null
+    private val packTried = HashSet<Lang>()
+
+    private fun buildIntent(lang: Lang): Intent =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, mode == Mode.STD_OFFLINE)
+        }
+
+    /**
+     * Cihaz-içi tanıyıcıda dil paketi yoksa (hata 12/13) Android 14+'ta paketi uygulamanın
+     * içinden indirir; bitince cihaz-içi yöntemle yeniden dener. Olmazsa sıradaki yönteme geçer.
+     */
+    private fun downloadPack(lang: Lang) {
+        val rec = recognizer
+        val intent = lastIntent
+        if (rec == null || intent == null || Build.VERSION.SDK_INT < 34) {
+            fallbackAfterPack(lang)
+            return
+        }
+        dbg("paket indirme isteği")
+        status = "${lang.label} ses tanıma paketi indiriliyor..."
+        rec.triggerModelDownload(
+            intent,
+            Executor { handler.post(it) },
+            object : ModelDownloadListener {
+                override fun onProgress(completedPercent: Int) {
+                    if (continuous) status = "${lang.label} ses tanıma paketi indiriliyor %$completedPercent..."
+                }
+
+                override fun onSuccess() {
+                    if (!continuous) return
+                    dbg("paket hazır")
+                    status = "${lang.label} paketi hazır, dinliyorum..."
+                    mode = Mode.ON_DEVICE
+                    retries = 0
+                    handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 500)
+                }
+
+                override fun onScheduled() {
+                    if (continuous) status = "${lang.label} paketi indirmesi sıraya alındı (Wi-Fi gerekebilir)..."
+                }
+
+                override fun onError(error: Int) {
+                    dbg("paket indirilemedi $error")
+                    if (continuous) fallbackAfterPack(lang)
+                }
+            },
+        )
+    }
+
+    private fun fallbackAfterPack(lang: Lang) {
+        mode = Mode.STD_OFFLINE
+        retries = 0
+        status = "Paket indirilemedi, standart yöntemi deniyorum..."
+        handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 500)
+    }
+
+    private fun begin(lang: Lang, clear: Boolean = true) {
+        val ctx = getApplication<Application>()
+        if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+            status = "Bu telefonda konuşma tanıma servisi yok."
+            return
+        }
+        tts?.stop() // kendi sesimizi dinlememek için
+        source = lang
+        if (clear) {
+            heard = ""
+            translated = ""
+        }
+        handler.removeCallbacks(endpoint)
+        // Aynı yöntemle çalışan tanıyıcıyı yeniden kullan; sürekli yok edip oluşturmak servisi koparıyor (hata 11).
+        if (recognizer == null || recognizerMode != mode) {
+            recognizer?.destroy()
+            recognizer = if (mode == Mode.ON_DEVICE && Build.VERSION.SDK_INT >= 33) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(ctx)
+            }.apply { setRecognitionListener(listener) }
+            recognizerMode = mode
+        }
+        val intent = buildIntent(lang)
+        lastIntent = intent
+        recognizer?.startListening(intent)
+        dbg("başla(${mode.label})")
+        listening = true
+        status = "Dinliyorum (${lang.label})..."
+    }
+
+    private val listener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) { dbg("hazır") }
+        override fun onBeginningOfSpeech() { dbg("ses başladı") }
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() {
+            dbg("ses bitti")
+            if (listening) status = "Anlaşılıyor..."
+        }
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            val text = partialResults
+                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                ?.firstOrNull()
+            if (!text.isNullOrBlank()) {
+                if (heard.isBlank()) dbg("kısmi sonuç geldi")
+                heard = text
+                handler.removeCallbacks(endpoint)
+                handler.postDelayed(endpoint, silenceMs.toLong())
+            }
+        }
+
+        override fun onResults(results: Bundle?) {
+            handler.removeCallbacks(endpoint)
+            if (!continuous && !waitingFinal) return
+            retries = 0
+            saveMode(source, mode)
+            val text = results
+                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                ?.firstOrNull()
+            dbg("sonuç: ${if (text.isNullOrBlank()) "boş" else "var"}")
+            finishWith(if (text.isNullOrBlank() && waitingFinal) heard else text.orEmpty())
+        }
+
+        override fun onError(error: Int) {
+            handler.removeCallbacks(endpoint)
+            dbg("hata $error")
+            if (waitingFinal) {
+                finishWith(heard)
+                return
+            }
+            if (!continuous) return
+            // Servis koptu (11), dil paketi yok (12, 13) veya ağ hatası:
+            // önce taze tanıyıcıyla bir kez dene, olmazsa sıradaki yönteme geç.
+            val recoverable = error == 11 || error == 12 || error == 13 ||
+                error == SpeechRecognizer.ERROR_NETWORK ||
+                error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+            if (recoverable) {
+                val lang = source
+                if ((error == 12 || error == 13) && mode == Mode.ON_DEVICE &&
+                    Build.VERSION.SDK_INT >= 34 && packTried.add(lang)
+                ) {
+                    downloadPack(lang)
+                    return
+                }
+                if (error == 11 && retries < 1) {
+                    retries++
+                    status = "Tanıyıcı servisi koptu, yeniden bağlanıyorum..."
+                    handler.postDelayed({
+                        recognizer?.destroy()
+                        recognizer = null
+                        if (continuous) begin(lang, clear = false)
+                    }, 1000)
+                    return
+                }
+                val list = modes()
+                val next = list.getOrNull(list.indexOf(mode) + 1)
+                if (next != null) {
+                    mode = next
+                    retries = 0
+                    status = "Başka tanıma yöntemi deniyorum (${next.label})..."
+                    handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 800)
+                    return
+                }
+            }
+            listening = false
+            // Sessizlik / eşleşme yok / meşgul: sürekli modda sessizce yeniden dinle.
+            if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            ) {
+                restartSoon(500)
+                return
+            }
+            if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                restartSoon(800)
+                return
+            }
+            continuous = false // diğer hatalarda döngüye girmemek için dur
+            status = when (error) {
+                SpeechRecognizer.ERROR_NO_MATCH,
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Bir şey duyulmadı, tekrar dene."
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni gerekli."
+                SpeechRecognizer.ERROR_NETWORK,
+                SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Ağ hatası (çevrimdışı dil paketi yüklü olmayabilir)."
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Tanıyıcı meşgul, tekrar dene."
+                11 -> "Konuşma tanıma servisi koptu (kod 11). Telefonda Google uygulamasını güncelleyip tekrar dene."
+                12, 13 -> "${source.label} konuşma tanıma bu telefonda yüklü değil (dil paketi indir)."
+                else -> "Konuşma tanıma hatası (kod $error)."
+            }
+        }
+
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+    }
+
+    private fun translatorFor(from: Lang, to: Lang): Translator =
+        translators.getOrPut("${from.mlkit}>${to.mlkit}") {
+            Translation.getClient(
+                TranslatorOptions.Builder()
+                    .setSourceLanguage(from.mlkit)
+                    .setTargetLanguage(to.mlkit)
+                    .build()
+            )
+        }
+
+    private fun translate(text: String, from: Lang) {
+        val to = from.other
+        val translator = translatorFor(from, to)
+        status = "Çeviri modeli hazırlanıyor (ilk seferde indirilir)..."
+        dbg("çeviri: model bekleniyor")
+        translator.downloadModelIfNeeded(DownloadConditions.Builder().build())
+            .addOnSuccessListener {
+                status = "Çevriliyor..."
+                dbg("çeviri: model hazır")
+                translator.translate(text)
+                    .addOnSuccessListener { out ->
+                        dbg("çeviri bitti")
+                        translated = out
+                        status = "Okunuyor (${to.label})..."
+                        speak(out, to)
+                    }
+                    .addOnFailureListener {
+                        dbg("çeviri hatası")
+                        continuous = false
+                        status = "Çeviri hatası: ${it.message}"
+                    }
+            }
+            .addOnFailureListener {
+                dbg("model indirilemedi")
+                continuous = false
+                status = "Model indirilemedi (internet gerekli): ${it.message}"
+            }
+    }
+
+    private fun speak(text: String, lang: Lang) {
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            continuous = false
+            status = "Sesli okuma henüz hazır değil."
+            return
+        }
+        val r = engine.setLanguage(Locale.forLanguageTag(lang.tag))
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            continuous = false
+            status = "${lang.label} ses verisi yüklü değil (telefon ayarlarından indir)."
+            return
+        }
+        engine.setSpeechRate(speechRate)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bridgetalk")
+        status = "Okunuyor (${lang.label}). Bitince ${source.label} dinlemeye devam ederim."
+    }
+
+    override fun onCleared() {
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.destroy()
+        tts?.shutdown()
+        translators.values.forEach { it.close() }
+    }
+}
