@@ -1,6 +1,7 @@
 package com.bridgetalk.app
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -43,6 +44,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     /** Konuşma bitti sayılması için sessizlik süresi (ms). */
     var silenceMs by mutableStateOf(1200f)
         private set
+    /** Çeviri modellerinin indirme durumu (ilk açılışta uzun sürebilir). */
+    var modelStatus by mutableStateOf("Çeviri modelleri: indiriliyor (ilk açılışta ~1 dk sürebilir)...")
+        private set
     /** Tanı satırı: son tanıyıcı olayları (hata ayıklama için). */
     var debug by mutableStateOf("")
         private set
@@ -74,8 +78,30 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         prefetch(Lang.EN, Lang.TR)
     }
 
+    private var modelsReady = 0
+
     private fun prefetch(from: Lang, to: Lang) {
         translatorFor(from, to).downloadModelIfNeeded(DownloadConditions.Builder().build())
+            .addOnSuccessListener {
+                modelsReady++
+                modelStatus = if (modelsReady >= 2) "Çeviri modelleri: hazır ✓"
+                else "Çeviri modelleri: $modelsReady/2 hazır, diğeri iniyor..."
+            }
+            .addOnFailureListener {
+                modelStatus = "Çeviri modelleri indirilemedi (internet gerekli): ${it.message}"
+            }
+    }
+
+    // Dil başına çalışan tanıma yöntemini kalıcı hatırla (her seferinde baştan denemesin).
+    private val prefs = app.getSharedPreferences("bridgetalk", Context.MODE_PRIVATE)
+
+    private fun savedMode(lang: Lang): Mode? {
+        val name = prefs.getString("mode_${lang.name}", null) ?: return null
+        return Mode.values().firstOrNull { it.name == name }
+    }
+
+    private fun saveMode(lang: Lang, m: Mode) {
+        prefs.edit().putString("mode_${lang.name}", m.name).apply()
     }
 
     /** Konuşma tanıma yöntemleri; hata olursa sırayla bir sonrakine geçilir. */
@@ -96,7 +122,6 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     private var mode = Mode.STD_OFFLINE
     private var recognizerMode: Mode? = null
-    private var workingMode: Mode? = null
     private var retries = 0
     private val handler = Handler(Looper.getMainLooper())
 
@@ -161,7 +186,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     fun startListening(lang: Lang) {
         continuous = true
         val available = modes()
-        mode = workingMode?.takeIf { it in available } ?: available.first()
+        mode = savedMode(lang)?.takeIf { it in available } ?: available.first()
         retries = 0
         begin(lang, clear = true)
     }
@@ -235,7 +260,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {
             dbg("ses bitti")
-            status = "Anlaşılıyor..."
+            if (listening) status = "Anlaşılıyor..."
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
@@ -254,7 +279,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             handler.removeCallbacks(endpoint)
             if (!continuous && !waitingFinal) return
             retries = 0
-            workingMode = mode
+            saveMode(source, mode)
             val text = results
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
@@ -340,21 +365,26 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         val to = from.other
         val translator = translatorFor(from, to)
         status = "Çeviri modeli hazırlanıyor (ilk seferde indirilir)..."
+        dbg("çeviri: model bekleniyor")
         translator.downloadModelIfNeeded(DownloadConditions.Builder().build())
             .addOnSuccessListener {
                 status = "Çevriliyor..."
+                dbg("çeviri: model hazır")
                 translator.translate(text)
                     .addOnSuccessListener { out ->
+                        dbg("çeviri bitti")
                         translated = out
                         status = "Okunuyor (${to.label})..."
                         speak(out, to)
                     }
                     .addOnFailureListener {
+                        dbg("çeviri hatası")
                         continuous = false
                         status = "Çeviri hatası: ${it.message}"
                     }
             }
             .addOnFailureListener {
+                dbg("model indirilemedi")
                 continuous = false
                 status = "Model indirilemedi (internet gerekli): ${it.message}"
             }

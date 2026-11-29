@@ -17,6 +17,9 @@
 
 - v0.2.6 testi (Android 16, ekran görüntüsü): Tanı satırı "başla > hata 11 > başla > hazır > hata 7 > başla > hata 11": servis başlar başlamaz kopuyor. v0.2.7: tanıyıcı yeniden kullanımı + yöntem sırası.
 
+- v0.2.7 testi: Türkçe tanıma (cihaz-içi) çalıştı ama çeviri ekranda görünmedi (çeviri aşaması takılıyor, nedeni bilinmiyor; model indirme şüphesi). İngilizce: cihaz-içi 13, offline 13, online 11 sonra çalıştı; yöntem arama uzun sürüyor. v0.2.8: yöntem kalıcı hatırlanır, çeviri/model durumu ekranda.
+- Not: CI her derlemede farklı debug imzası kullanıyorsa güncelleme üstüne kurulmaz / veri silinir (modeller yeniden iner). Kalıcı çözüm: sabit debug keystore (CLAUDE.md kuralı nedeniyle kullanıcı onayı gerekir).
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 

@@ -65,6 +65,7 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
     ) {
         Text("Bridgetalk – Faz 2", style = MaterialTheme.typography.headlineMedium)
         Text(vm.status, style = MaterialTheme.typography.bodyMedium)
+        Text(vm.modelStatus, style = MaterialTheme.typography.labelMedium)
 
         Button(onClick = { talk(Lang.TR) }, enabled = !vm.continuous, modifier = Modifier.fillMaxWidth().height(64.dp)) {
             Text("Türkçe konuş → English")

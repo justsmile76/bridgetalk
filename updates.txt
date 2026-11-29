@@ -7,3 +7,4 @@
 2026-11-28  v0.2.5: kendi konuşma-bitti tespiti (metin silenceMs boyunca değişmezse çevir), susma süresi kaydırıcısı (varsayılan 1.2 sn).
 2026-11-28  v0.2.6: 'çeviri hiç gelmiyor' düzeltmesi: Durdur artık eldeki metni çevirir; stopListening sonrası sonuç gelmezse 1.5 sn sonra kısmi metin çevrilir; ekranda tanı satırı eklendi.
 2026-11-28  v0.2.7: hata 11 kök neden (tanıyıcıyı sürekli yok edip oluşturma) düzeltildi: tanıyıcı yeniden kullanılıyor, kopmada 1 sn sonra tek yeniden deneme, sonra yöntem sırası cihaz-içi > standart-offline > standart-online; çalışan yöntem hatırlanır. Tanıyıcı sessizlik extra'ları kaldırıldı.
+2026-11-29  v0.2.8: tanıma yöntemi dil başına kalıcı hatırlanır; çeviri adımları tanı satırında; çeviri modeli indirme durumu ekranda; onEndOfSpeech durum yazısını ezmez.
