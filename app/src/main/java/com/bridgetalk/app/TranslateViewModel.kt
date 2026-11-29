@@ -219,7 +219,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     // Kendi bitiş tespitimiz: metin silenceMs boyunca değişmezse sonucu iste.
     private val endpoint = Runnable {
-        if (continuous && listening && heard.isNotBlank() && !waitingFinal) {
+        if (continuous && listening && sessionText.isNotBlank() && !waitingFinal) {
             dbg("sessizlik: bitir")
             requestFinal(stop = false)
         }
@@ -228,12 +228,17 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private var waitingFinal = false
     private var stopAfter = false
 
+    /** Yalnızca BU dinleme oturumunda duyulan metin; ekrandaki eski cümle ([heard]) yeniden çevrilmesin diye ayrı tutulur. */
+    private var sessionText = ""
+    private var speechSeq = 0
+    private var lastAcceptedSeq = -1
+
     // Tanıyıcı stopListening'den sonra sonuç vermezse eldeki kısmi metni çevir.
     private val fallback = Runnable {
         if (waitingFinal) {
             dbg("sonuç gelmedi: kısmi metin")
             recognizer?.cancel()
-            finishWith(heard)
+            finishWith(sessionText)
         }
     }
 
@@ -260,12 +265,14 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val now = System.currentTimeMillis()
-        if (text == lastFinishText && now - lastFinishAt < 4000) {
-            dbg("aynı metin tekrar geldi, yok sayıldı")
+        val key = text.trim().lowercase()
+        if (key == lastFinishText && (speechSeq == lastAcceptedSeq || now - lastFinishAt < 2000)) {
+            dbg("aynı cümle tekrar geldi, yok sayıldı")
             return
         }
-        lastFinishText = text
+        lastFinishText = key
         lastFinishAt = now
+        lastAcceptedSeq = speechSeq
         heard = text
         transport.send(WireMessage(source, text))
     }
@@ -288,7 +295,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Durdur: o ana kadar söylenenleri çevirip sonra durur; çevirecek metin yoksa hemen durur. */
     fun stopAll() {
-        if (listening && heard.isNotBlank() && !waitingFinal) {
+        if (listening && sessionText.isNotBlank() && !waitingFinal) {
             status = "Bitiriliyor, çeviriyorum..."
             requestFinal(stop = true)
             return
@@ -386,6 +393,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             translated = ""
         }
         handler.removeCallbacks(endpoint)
+        sessionText = ""
         // Aynı yöntemle çalışan tanıyıcıyı yeniden kullan; sürekli yok edip oluşturmak servisi koparıyor (hata 11).
         if (recognizer == null || recognizerMode != mode) {
             recognizer?.destroy()
@@ -406,7 +414,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) { dbg("hazır") }
-        override fun onBeginningOfSpeech() { dbg("ses başladı") }
+        override fun onBeginningOfSpeech() {
+            speechSeq++
+            dbg("ses başladı")
+        }
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {
@@ -419,12 +430,13 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
             if (!text.isNullOrBlank()) {
-                if (heard.isBlank()) dbg("kısmi sonuç geldi")
+                if (sessionText.isBlank()) dbg("kısmi sonuç geldi")
                 if (bargeIn && tts?.isSpeaking == true) {
                     tts?.stop()
                     dbg("araya girildi: okuma kesildi")
                 }
                 heard = text
+                sessionText = text
                 handler.removeCallbacks(endpoint)
                 handler.postDelayed(endpoint, silenceMs.toLong())
             }
@@ -443,14 +455,14 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
             dbg("sonuç: ${if (text.isNullOrBlank()) "boş" else "var"}")
-            finishWith(if (text.isNullOrBlank() && waitingFinal) heard else text.orEmpty())
+            finishWith(if (text.isNullOrBlank() && waitingFinal) sessionText else text.orEmpty())
         }
 
         override fun onError(error: Int) {
             handler.removeCallbacks(endpoint)
             dbg("hata $error")
             if (waitingFinal) {
-                finishWith(heard)
+                finishWith(sessionText)
                 return
             }
             if (!continuous) return
@@ -564,6 +576,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var lastSpoken = ""
+    private var lastSpokenAt = 0L
 
     private fun applyVoice(engine: TextToSpeech, lang: Lang): Boolean {
         val r = engine.setLanguage(Locale.forLanguageTag(lang.tag))
@@ -638,8 +651,14 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         engine.setSpeechRate(speechRate)
-        if (engine.isSpeaking && text == lastSpoken) return // aynı çeviri zaten okunuyor
+        val nowMs = System.currentTimeMillis()
+        if (text == lastSpoken && (engine.isSpeaking || nowMs - lastSpokenAt < 3000)) {
+            dbg("aynı çeviri tekrar okunmadı")
+            return
+        }
         lastSpoken = text
+        lastSpokenAt = nowMs
+        dbg("okunuyor")
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bridgetalk")
         if (bargeIn && continuous) {
             // Okurken de dinle: kullanıcı konuşmaya başlarsa okuma kesilir.
