@@ -20,6 +20,8 @@
 - v0.2.7 testi: Türkçe tanıma (cihaz-içi) çalıştı ama çeviri ekranda görünmedi (çeviri aşaması takılıyor, nedeni bilinmiyor; model indirme şüphesi). İngilizce: cihaz-içi 13, offline 13, online 11 sonra çalıştı; yöntem arama uzun sürüyor. v0.2.8: yöntem kalıcı hatırlanır, çeviri/model durumu ekranda.
 - Not: CI her derlemede farklı debug imzası kullanıyorsa güncelleme üstüne kurulmaz / veri silinir (modeller yeniden iner). Kalıcı çözüm: sabit debug keystore (CLAUDE.md kuralı nedeniyle kullanıcı onayı gerekir).
 
+- v0.2.9: sabit debug imzası. Bu sürümden itibaren güncellemeler üstüne kurulur (veri ve modeller korunur). Eski (rastgele imzalı) sürümden geçişte uygulamayı BİR KEZ kaldırmak gerekir. Kaldırıp yeniden kurunca Android uygulama verisini siler: çeviri modelleri (~60 MB) ve hatırlanan tanıma yöntemi sıfırlanır; uygulama açılınca modelleri kendi indirir (ekranda durum satırı).
+
 ## APK dağıtımı
 Güncel APK'lar kullanıcının Google Drive klasörüne yüklenir (dosya adı: bridgetalk-vX.Y.Z.apk).
 
