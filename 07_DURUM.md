@@ -24,6 +24,9 @@
 ## Kullanıcı testi sonucu (Faz 2)
 Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba anne").
 
+## Açık karar: büyük model
+Çevrimdışı kalınacak. Seçilen yön: küçük yerel modeli çeviri için değil "isim hakemi" olarak kullanmak. Ayrıntı ve aşamalar: `docs/BUYUK_MODEL_KARARI.md`. Önce bedava kural iyileştirmeleri, sonra A53 ölçümü.
+
 ## Bilinen notlar
 - Uygulama kaldırılıp kurulursa Android verisini siler: çeviri modelleri ve hatırlanan yöntem yeniden iner/öğrenilir.
 - Android 13 altında cihaz-içi paket indirme yok; standart yöntem denenir (başarısı telefona bağlı).

@@ -17,3 +17,4 @@
 2026-11-29  v0.4.3: çift okuma kök neden: yeni dinleme oturumunda ekrandaki eski cümle (heard) Durdur/hata yolunda yeniden çevriliyordu; oturum metni (sessionText) ayrıldı. Aynı cümle, arada yeni konuşma başlamadan veya 2 sn içinde tekrar gelirse yok sayılır; aynı çeviri 3 sn içinde tekrar okunmaz.
 2026-11-29  v0.4.4: küçük sözlük (Glossary): bilinen günlük kalıplar hazır çevrilir, argo/kısaltmalar (dostum, kanka, naber, gonna, wanna, dude...) standart söyleyişe çevrilip modele verilir; çeviri baş harfi büyük; birim testleri CI'da çalışır.
 2026-11-29  v0.4.5: Çevrilmeyecek isimler listesi (varsayılan: Barış); isim yer tutucuyla korunup çeviri sonrası geri konur, Türkçe ekler ve İngilizce 's desteklenir; birim testleri eklendi.
+2026-11-29  Büyük model kararı notu eklendi (docs/BUYUK_MODEL_KARARI.md): çevrimdışı kal, küçük modeli isim hakemi olarak kullan, aşamalı ölçümle karar ver.
