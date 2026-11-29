@@ -34,6 +34,9 @@ import java.util.concurrent.Executor
  * Sürekli dinleme: okuma bitince aynı dilde yeniden dinler; [stopAll] ile durur.
  * Tüm metotlar ana (UI) iş parçacığından çağrılmalıdır.
  */
+/** Ses seçicide gösterilen TTS sesi. */
+data class VoiceOption(val name: String, val label: String)
+
 class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     var source by mutableStateOf(Lang.TR)
@@ -50,6 +53,15 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** Konuşma bitti sayılması için sessizlik süresi (ms). */
     var silenceMs by mutableStateOf(1200f)
+        private set
+    /** Dil başına kullanılabilir TTS sesleri (kaliteye göre sıralı). */
+    var voices by mutableStateOf<Map<Lang, List<VoiceOption>>>(emptyMap())
+        private set
+    /** Dil başına seçilen ses adı; yoksa motorun varsayılan sesi. */
+    var selectedVoice by mutableStateOf<Map<Lang, String>>(emptyMap())
+        private set
+    /** Araya girme: okurken konuşmaya başlarsan okuma durur. */
+    var bargeIn by mutableStateOf(false)
         private set
     /** Çeviri modellerinin indirme durumu (ilk açılışta uzun sürebilir). */
     var modelStatus by mutableStateOf("Çeviri modelleri: indiriliyor (ilk açılışta ~1 dk sürebilir)...")
@@ -69,14 +81,15 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     init {
         tts = TextToSpeech(app) { code ->
             ttsReady = code == TextToSpeech.SUCCESS
+            if (ttsReady) refreshVoices()
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
-                    handler.post { restartSoon(400) }
+                    handler.post { if (!listening) restartSoon(400) }
                 }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    handler.post { restartSoon(400) }
+                    handler.post { if (!listening) restartSoon(400) }
                 }
             })
         }
@@ -170,6 +183,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     init {
         loadHistory()
         transport.onReceive = ::receive
+        bargeIn = prefs.getBoolean("barge", false)
+        Lang.values().forEach { l ->
+            prefs.getString("voice_${l.name}", null)?.let { selectedVoice = selectedVoice + (l to it) }
+        }
     }
 
     /** Konuşma tanıma yöntemleri; hata olursa sırayla bir sonrakine geçilir. */
@@ -266,7 +283,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         val available = modes()
         mode = savedMode(lang)?.takeIf { it in available } ?: available.first()
         retries = 0
-        begin(lang, clear = true)
+        begin(lang, clear = true, stopTts = true)
     }
 
     /** Durdur: o ana kadar söylenenleri çevirip sonra durur; çevirecek metin yoksa hemen durur. */
@@ -293,7 +310,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun restartSoon(delayMs: Long) {
         if (!continuous) return
-        handler.postDelayed({ if (continuous) begin(source, clear = false) }, delayMs)
+        handler.postDelayed({ if (continuous && !listening) begin(source, clear = false) }, delayMs)
     }
 
     private var lastIntent: Intent? = null
@@ -356,13 +373,13 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         handler.postDelayed({ if (continuous) begin(lang, clear = false) }, 500)
     }
 
-    private fun begin(lang: Lang, clear: Boolean = true) {
+    private fun begin(lang: Lang, clear: Boolean = true, stopTts: Boolean = false) {
         val ctx = getApplication<Application>()
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
             status = "Bu telefonda konuşma tanıma servisi yok."
             return
         }
-        tts?.stop() // kendi sesimizi dinlememek için
+        if (stopTts) tts?.stop() // düğmeye basınca eski okumayı kes
         source = lang
         if (clear) {
             heard = ""
@@ -403,6 +420,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 ?.firstOrNull()
             if (!text.isNullOrBlank()) {
                 if (heard.isBlank()) dbg("kısmi sonuç geldi")
+                if (bargeIn && tts?.isSpeaking == true) {
+                    tts?.stop()
+                    dbg("araya girildi: okuma kesildi")
+                }
                 heard = text
                 handler.removeCallbacks(endpoint)
                 handler.postDelayed(endpoint, silenceMs.toLong())
@@ -544,6 +565,66 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     private var lastSpoken = ""
 
+    private fun applyVoice(engine: TextToSpeech, lang: Lang): Boolean {
+        val r = engine.setLanguage(Locale.forLanguageTag(lang.tag))
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return false
+        val name = selectedVoice[lang]
+        if (name != null) {
+            engine.voices?.firstOrNull { it.name == name }?.let { engine.voice = it }
+        }
+        return true
+    }
+
+    private fun refreshVoices() {
+        val engine = tts ?: return
+        val all = runCatching { engine.voices }.getOrNull().orEmpty()
+        voices = Lang.values().associateWith { lang ->
+            val code = lang.tag.substringBefore('-')
+            all.filter {
+                it.locale.language == code &&
+                    !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+            }
+                .sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.name })
+                .mapIndexed { i, v ->
+                    val q = when {
+                        v.quality >= 500 -> "çok yüksek"
+                        v.quality >= 400 -> "yüksek"
+                        v.quality >= 300 -> "normal"
+                        else -> "düşük"
+                    }
+                    val net = if (v.isNetworkConnectionRequired) ", internet" else ", çevrimdışı"
+                    VoiceOption(v.name, "${i + 1}. ${v.locale.displayCountry.ifBlank { v.locale.language }} - $q$net")
+                }
+        }
+    }
+
+    fun selectVoice(lang: Lang, name: String?) {
+        selectedVoice = if (name == null) selectedVoice - lang else selectedVoice + (lang to name)
+        prefs.edit().apply {
+            if (name == null) remove("voice_${lang.name}") else putString("voice_${lang.name}", name)
+        }.apply()
+    }
+
+    fun previewVoice(lang: Lang) {
+        val engine = tts ?: return
+        if (!ttsReady || !applyVoice(engine, lang)) {
+            status = "${lang.label} ses verisi yüklü değil."
+            return
+        }
+        engine.setSpeechRate(speechRate)
+        lastSpoken = ""
+        engine.speak(
+            if (lang == Lang.TR) "Merhaba, ben Bridgetalk. Bu şekilde konuşuyorum."
+            else "Hello, I am Bridgetalk. This is how I sound.",
+            TextToSpeech.QUEUE_FLUSH, null, "preview",
+        )
+    }
+
+    fun setBargeIn(on: Boolean) {
+        bargeIn = on
+        prefs.edit().putBoolean("barge", on).apply()
+    }
+
     private fun speak(text: String, lang: Lang) {
         val engine = tts
         if (engine == null || !ttsReady) {
@@ -551,8 +632,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             status = "Sesli okuma henüz hazır değil."
             return
         }
-        val r = engine.setLanguage(Locale.forLanguageTag(lang.tag))
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+        if (!applyVoice(engine, lang)) {
             continuous = false
             status = "${lang.label} ses verisi yüklü değil (telefon ayarlarından indir)."
             return
@@ -561,6 +641,12 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         if (engine.isSpeaking && text == lastSpoken) return // aynı çeviri zaten okunuyor
         lastSpoken = text
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bridgetalk")
+        if (bargeIn && continuous) {
+            // Okurken de dinle: kullanıcı konuşmaya başlarsa okuma kesilir.
+            handler.postDelayed({
+                if (continuous && !listening && bargeIn) begin(source, clear = false)
+            }, 400)
+        }
         status = "Okunuyor (${lang.label}). Bitince ${source.label} dinlemeye devam ederim."
     }
 

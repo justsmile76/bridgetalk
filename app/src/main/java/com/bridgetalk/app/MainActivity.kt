@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -27,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -97,6 +103,17 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         Text("Susma bekleme süresi: ${"%.1f".format(vm.silenceMs / 1000)} sn (bu kadar susarsan cümle bitmiş sayılır)", style = MaterialTheme.typography.labelLarge)
         Slider(value = vm.silenceMs, onValueChange = vm::setSilence, valueRange = 600f..2500f)
 
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Switch(checked = vm.bargeIn, onCheckedChange = vm::setBargeIn)
+            Text(
+                "Araya girme: okurken konuşursan okuma durur (kulaklıkla kullan; hoparlörde telefon kendi sesini duyup kesilebilir)",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        VoicePicker(vm, Lang.TR)
+        VoicePicker(vm, Lang.EN)
+
         Spacer(Modifier.height(8.dp))
         Text("Duyulan (${vm.source.label})", style = MaterialTheme.typography.labelLarge)
         Text(vm.heard.ifBlank { "—" }, style = MaterialTheme.typography.titleLarge)
@@ -123,5 +140,35 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         }
         Spacer(Modifier.height(16.dp))
         Text("Tanı: ${vm.debug.ifBlank { "—" }}", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun VoicePicker(vm: TranslateViewModel, lang: Lang) {
+    var open by remember { mutableStateOf(false) }
+    val options = vm.voices[lang].orEmpty()
+    val chosen = options.firstOrNull { it.name == vm.selectedVoice[lang] }
+    Column {
+        Text("Ses (${lang.label})", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                OutlinedButton(onClick = { open = true }, enabled = options.isNotEmpty()) {
+                    Text(chosen?.label ?: if (options.isEmpty()) "Ses bulunamadı" else "Varsayılan ses")
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    DropdownMenuItem(text = { Text("Varsayılan ses") }, onClick = {
+                        vm.selectVoice(lang, null)
+                        open = false
+                    })
+                    options.forEach { o ->
+                        DropdownMenuItem(text = { Text(o.label) }, onClick = {
+                            vm.selectVoice(lang, o.name)
+                            open = false
+                        })
+                    }
+                }
+            }
+            Button(onClick = { vm.previewVoice(lang) }, enabled = options.isNotEmpty()) { Text("Dene") }
+        }
     }
 }

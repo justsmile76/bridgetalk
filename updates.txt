@@ -13,3 +13,4 @@
 2026-11-29  Faz 2 tamamlandı: kullanıcı testi geçti (Türkçe + English, Android 16). main'e birleştirildi.
 2026-11-29  Faz 4 (v0.4.0): kalıcı konuşma geçmişi, metin olarak paylaşma, temizleme; Transport katmanı + LoopbackTransport. Faz 3 ertelendi (ikinci telefon yok).
 2026-11-29  v0.4.1: çeviri iki kez okunuyordu; yinelenen tanıyıcı sonucu yok sayılır, aynı metin 4 sn içinde tekrar çevrilmez, aynı çeviri okunurken yeniden okunmaz.
+2026-11-29  v0.4.2: ses seçici (dil başına TTS sesi, Dene düğmesi, kalıcı) ve araya girme (okurken dinle; konuşma başlarsa okuma kesilir; varsayılan kapalı, kulaklıkla kullanılmalı).
