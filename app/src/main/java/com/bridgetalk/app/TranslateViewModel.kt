@@ -227,6 +227,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         handler.postDelayed(fallback, 1500)
     }
 
+    private var lastFinishText = ""
+    private var lastFinishAt = 0L
+
     private fun finishWith(text: String) {
         handler.removeCallbacks(fallback)
         handler.removeCallbacks(endpoint)
@@ -239,6 +242,13 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             if (continuous) restartSoon(500) else status = "Durduruldu."
             return
         }
+        val now = System.currentTimeMillis()
+        if (text == lastFinishText && now - lastFinishAt < 4000) {
+            dbg("aynı metin tekrar geldi, yok sayıldı")
+            return
+        }
+        lastFinishText = text
+        lastFinishAt = now
         heard = text
         transport.send(WireMessage(source, text))
     }
@@ -402,6 +412,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         override fun onResults(results: Bundle?) {
             handler.removeCallbacks(endpoint)
             if (!continuous && !waitingFinal) return
+            if (!listening && !waitingFinal) {
+                dbg("yinelenen sonuç yok sayıldı")
+                return
+            }
             retries = 0
             saveMode(source, mode)
             val text = results
@@ -528,6 +542,8 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             }
     }
 
+    private var lastSpoken = ""
+
     private fun speak(text: String, lang: Lang) {
         val engine = tts
         if (engine == null || !ttsReady) {
@@ -542,6 +558,8 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         engine.setSpeechRate(speechRate)
+        if (engine.isSpeaking && text == lastSpoken) return // aynı çeviri zaten okunuyor
+        lastSpoken = text
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bridgetalk")
         status = "Okunuyor (${lang.label}). Bitince ${source.label} dinlemeye devam ederim."
     }

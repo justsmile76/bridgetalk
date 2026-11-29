@@ -12,8 +12,8 @@ android {
         applicationId = "com.bridgetalk.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.4.0"
+        versionCode = 14
+        versionName = "0.4.1"
 
         // Yalnızca gerçek telefon mimarileri (x86 emülatör hariç): APK boyutunu yarıya indirir
         ndk {
