@@ -1,6 +1,6 @@
 # Durum
 
-**Güncel faz:** 2 TAMAMLANDI (kullanıcı testi geçti, v0.2.10) -> sıradaki: Faz 3
+**Güncel faz:** 4 (kod yazıldı, CI ve kullanıcı testi bekleniyor, v0.4.0). Faz 3 (eşleştirme) ikinci telefon olmadığı için kullanıcı kararıyla ertelendi.
 
 ## Tamamlanan
 - Faz 1: iskelet, CI, dokümanlar
@@ -12,6 +12,15 @@
   - Ekranda tanı satırı (hata ayıklama)
   - Sabit debug imzası: güncellemeler üstüne kurulur (`app/debug.keystore`)
 
+- Faz 4 (v0.4.0): konuşma geçmişi (orijinal + çeviri, kalıcı), "Paylaş" ile tüm görüşmeyi metin olarak paylaşma, "Temizle"; `Transport` arayüzü + `LoopbackTransport` (Faz 3'te Nearby Connections ile değişecek)
+
+## Kullanıcı testi (Faz 4)
+1. Birkaç cümle konuş (Türkçe ve English karışık): geçmiş listesinde orijinal ve çeviri çiftleri görünüyor mu (en yeni üstte)?
+2. Uygulamayı tamamen kapatıp aç: geçmiş duruyor mu?
+3. "Paylaş": WhatsApp/Notlar'a düzgün metin düşüyor mu (saat, dil, orijinal, çeviri)?
+4. "Temizle" geçmişi siliyor mu?
+5. Faz 2'deki konuşma/çeviri/okuma hâlâ çalışıyor mu?
+
 ## Kullanıcı testi sonucu (Faz 2)
 Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba anne").
 
@@ -22,4 +31,4 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 - Drive aracı 10 MB üstünü yükleyemiyor; APK'lar sohbetten dosya olarak verilir.
 
 ## Sıradaki
-Faz 3 - Nearby Connections ile iki telefon eşleştirme (metin gönder/al). Test için iki Android telefon gerekir.
+Faz 3 - Nearby Connections ile iki telefon eşleştirme (`Transport` arayüzünün gerçek uygulaması). Test için iki Android telefon gerekir. Sonra Faz 5: Bluetooth.

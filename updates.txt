@@ -11,3 +11,4 @@
 2026-11-29  v0.2.9: sabit debug keystore (app/debug.keystore) eklendi; sonraki sürümler üstüne kurulur. İlk geçişte eski uygulama bir kez kaldırılmalı.
 2026-11-29  v0.2.10: cihaz-içi tanıyıcıda dil paketi yoksa (12/13) Android 14+'ta triggerModelDownload ile paket uygulama içinden indirilir. Türkçe v0.2.9'da çalıştı; İngilizce standart-online'da hata 7 veriyordu.
 2026-11-29  Faz 2 tamamlandı: kullanıcı testi geçti (Türkçe + English, Android 16). main'e birleştirildi.
+2026-11-29  Faz 4 (v0.4.0): kalıcı konuşma geçmişi, metin olarak paylaşma, temizleme; Transport katmanı + LoopbackTransport. Faz 3 ertelendi (ikinci telefon yok).

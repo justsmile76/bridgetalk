@@ -14,6 +14,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -21,11 +22,15 @@ import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.common.model.DownloadConditions
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executor
 
 /**
- * Faz 2: tek telefonda konuşma tanıma -> çeviri -> sesli okuma.
+ * Faz 2/4: tek telefonda konuşma tanıma -> çeviri -> sesli okuma.
  * Sürekli dinleme: okuma bitince aynı dilde yeniden dinler; [stopAll] ile durur.
  * Tüm metotlar ana (UI) iş parçacığından çağrılmalıdır.
  */
@@ -94,6 +99,62 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             }
     }
 
+    // --- Faz 4: konuşma geçmişi ve taşıma katmanı ---
+    val history = mutableStateListOf<Entry>()
+
+    /** Şimdilik aynı telefona geri döner; Faz 3'te Nearby Connections ile değişecek. */
+    private val transport: Transport = LoopbackTransport()
+
+    private fun receive(msg: WireMessage) {
+        translate(msg.text, msg.lang)
+    }
+
+    fun clearHistory() {
+        history.clear()
+        saveHistory()
+    }
+
+    /** Görüşmenin tamamını, orijinal ve çevirisiyle düz metin olarak verir. */
+    fun transcript(): String {
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        return history.joinToString("\n\n") { e ->
+            val to = e.lang.other
+            "[${fmt.format(Date(e.timeMs))}] ${e.lang.label}: ${e.original}\n" +
+                "            → ${to.label}: ${e.translation ?: "(çevrilemedi)"}"
+        }
+    }
+
+    private fun saveHistory() {
+        val arr = JSONArray()
+        history.forEach {
+            arr.put(
+                JSONObject()
+                    .put("lang", it.lang.name)
+                    .put("original", it.original)
+                    .put("translation", it.translation ?: JSONObject.NULL)
+                    .put("time", it.timeMs)
+            )
+        }
+        prefs.edit().putString("history", arr.toString()).apply()
+    }
+
+    private fun loadHistory() {
+        runCatching {
+            val arr = JSONArray(prefs.getString("history", "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                history.add(
+                    Entry(
+                        Lang.valueOf(o.getString("lang")),
+                        o.getString("original"),
+                        if (o.isNull("translation")) null else o.getString("translation"),
+                        o.getLong("time"),
+                    )
+                )
+            }
+        }
+    }
+
     // Dil başına çalışan tanıma yöntemini kalıcı hatırla (her seferinde baştan denemesin).
     private val prefs = app.getSharedPreferences("bridgetalk", Context.MODE_PRIVATE)
 
@@ -104,6 +165,11 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveMode(lang: Lang, m: Mode) {
         prefs.edit().putString("mode_${lang.name}", m.name).apply()
+    }
+
+    init {
+        loadHistory()
+        transport.onReceive = ::receive
     }
 
     /** Konuşma tanıma yöntemleri; hata olursa sırayla bir sonrakine geçilir. */
@@ -174,7 +240,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         heard = text
-        translate(text, source)
+        transport.send(WireMessage(source, text))
     }
 
     fun setSilence(ms: Float) {
@@ -428,6 +494,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private fun translate(text: String, from: Lang) {
         val to = from.other
         val translator = translatorFor(from, to)
+        val stamp = System.currentTimeMillis()
+        history.add(Entry(from, text, null, stamp))
+        saveHistory()
         status = "Çeviri modeli hazırlanıyor (ilk seferde indirilir)..."
         dbg("çeviri: model bekleniyor")
         translator.downloadModelIfNeeded(DownloadConditions.Builder().build())
@@ -438,6 +507,11 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                     .addOnSuccessListener { out ->
                         dbg("çeviri bitti")
                         translated = out
+                        val idx = history.indexOfFirst { it.timeMs == stamp }
+                        if (idx >= 0) {
+                            history[idx] = history[idx].copy(translation = out)
+                            saveHistory()
+                        }
                         status = "Okunuyor (${to.label})..."
                         speak(out, to)
                     }
