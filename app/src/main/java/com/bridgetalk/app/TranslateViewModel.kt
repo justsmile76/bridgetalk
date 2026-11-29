@@ -540,28 +540,30 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun translate(text: String, from: Lang) {
         val to = from.other
-        val translator = translatorFor(from, to)
         val stamp = System.currentTimeMillis()
         history.add(Entry(from, text, null, stamp))
         saveHistory()
+
+        // 1) Bilinen günlük kalıpsa hazır çeviri: modele gitmez.
+        val direct = Glossary.exact(text, from == Lang.TR)
+        if (direct != null) {
+            dbg("sözlük: hazır çeviri")
+            onTranslated(direct, stamp, to)
+            return
+        }
+        // 2) Argo/kısaltmaları standart söyleyişe çevirip modele ver.
+        val prepared = Glossary.prepare(text, from == Lang.TR)
+        if (prepared != text) dbg("sözlük: düzeltildi")
+
+        val translator = translatorFor(from, to)
         status = "Çeviri modeli hazırlanıyor (ilk seferde indirilir)..."
         dbg("çeviri: model bekleniyor")
         translator.downloadModelIfNeeded(DownloadConditions.Builder().build())
             .addOnSuccessListener {
                 status = "Çevriliyor..."
                 dbg("çeviri: model hazır")
-                translator.translate(text)
-                    .addOnSuccessListener { out ->
-                        dbg("çeviri bitti")
-                        translated = out
-                        val idx = history.indexOfFirst { it.timeMs == stamp }
-                        if (idx >= 0) {
-                            history[idx] = history[idx].copy(translation = out)
-                            saveHistory()
-                        }
-                        status = "Okunuyor (${to.label})..."
-                        speak(out, to)
-                    }
+                translator.translate(prepared)
+                    .addOnSuccessListener { out -> onTranslated(out, stamp, to) }
                     .addOnFailureListener {
                         dbg("çeviri hatası")
                         continuous = false
@@ -573,6 +575,20 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 continuous = false
                 status = "Model indirilemedi (internet gerekli): ${it.message}"
             }
+    }
+
+    /** Çeviri hazır: ekrana, geçmişe yaz ve sesli oku. */
+    private fun onTranslated(raw: String, stamp: Long, to: Lang) {
+        dbg("çeviri bitti")
+        val out = raw.replaceFirstChar { c -> c.toString().uppercase(Locale.forLanguageTag(to.tag)) }
+        translated = out
+        val idx = history.indexOfFirst { it.timeMs == stamp }
+        if (idx >= 0) {
+            history[idx] = history[idx].copy(translation = out)
+            saveHistory()
+        }
+        status = "Okunuyor (${to.label})..."
+        speak(out, to)
     }
 
     private var lastSpoken = ""
