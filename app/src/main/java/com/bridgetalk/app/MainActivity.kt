@@ -104,7 +104,7 @@ private fun Screen(vm: TranslateViewModel = viewModel()) {
         Slider(value = vm.silenceMs, onValueChange = vm::setSilence, valueRange = 600f..2500f)
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Switch(checked = vm.bargeIn, onCheckedChange = vm::setBargeIn)
+            Switch(checked = vm.bargeIn, onCheckedChange = vm::updateBargeIn)
             Text(
                 "Araya girme: okurken konuşursan okuma durur (kulaklıkla kullan; hoparlörde telefon kendi sesini duyup kesilebilir)",
                 style = MaterialTheme.typography.bodySmall,

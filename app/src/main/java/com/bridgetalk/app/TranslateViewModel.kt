@@ -620,7 +620,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun setBargeIn(on: Boolean) {
+    fun updateBargeIn(on: Boolean) {
         bargeIn = on
         prefs.edit().putBoolean("barge", on).apply()
     }
