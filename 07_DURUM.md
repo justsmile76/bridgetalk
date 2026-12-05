@@ -24,6 +24,10 @@
 ## Kullanıcı testi sonucu (Faz 2)
 Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba anne").
 
+## Faz 4 sonrası (v0.4.6)
+- minSdk 26 -> 21 (kullanıcı önceliği); CI'da lint NewApi denetimi.
+- İsim algılama altyapısı: `NameData` (dil başına veri), `NameDetector` (bağlam puanlaması), TR+EN kuralları, zıt çift testleri. Yeni dil = yeni veri sabiti.
+
 ## Açık karar: büyük model
 Çevrimdışı kalınacak. Seçilen yön: küçük yerel modeli çeviri için değil "isim hakemi" olarak kullanmak. Ayrıntı ve aşamalar: `docs/BUYUK_MODEL_KARARI.md`. Önce bedava kural iyileştirmeleri, sonra A53 ölçümü.
 

@@ -18,3 +18,4 @@
 2026-11-29  v0.4.4: küçük sözlük (Glossary): bilinen günlük kalıplar hazır çevrilir, argo/kısaltmalar (dostum, kanka, naber, gonna, wanna, dude...) standart söyleyişe çevrilip modele verilir; çeviri baş harfi büyük; birim testleri CI'da çalışır.
 2026-11-29  v0.4.5: Çevrilmeyecek isimler listesi (varsayılan: Barış); isim yer tutucuyla korunup çeviri sonrası geri konur, Türkçe ekler ve İngilizce 's desteklenir; birim testleri eklendi.
 2026-11-29  Büyük model kararı notu eklendi (docs/BUYUK_MODEL_KARARI.md): çevrimdışı kal, küçük modeli isim hakemi olarak kullan, aşamalı ölçümle karar ver.
+2026-12-05  v0.4.6: minSdk 21; CI lint NewApi; isim algılama (NameData/NameDetector, TR+EN kuralları, testler).

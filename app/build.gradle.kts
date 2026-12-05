@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId = "com.bridgetalk.app"
-        minSdk = 26
+        minSdk = 21
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.4.5"
+        versionCode = 19
+        versionName = "0.4.6"
 
         // Yalnızca gerçek telefon mimarileri (x86 emülatör hariç): APK boyutunu yarıya indirir
         ndk {
@@ -43,6 +43,11 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    // Eski Android'de çökmesin: API 21 üstü çağrı korumasız kullanılırsa derleme kırılır.
+    lint {
+        checkOnly.add("NewApi")
+        abortOnError = true
     }
     buildFeatures {
         compose = true

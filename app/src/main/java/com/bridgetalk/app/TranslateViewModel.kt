@@ -568,7 +568,11 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             .addOnSuccessListener {
                 status = "Çevriliyor..."
                 dbg("çeviri: model hazır")
-                val prot = Glossary.protect(prepared, protectedNames, from == Lang.TR)
+                // Hem isim hem sözcük olanları bağlamdan yakala + kullanıcının listesi
+                val detected = NameDetector.detect(prepared, from.tag.substringBefore('-'))
+                if (detected.isNotEmpty()) dbg("isim bulundu: ${detected.joinToString()}")
+                val allNames = (protectedNames + detected).distinctBy { it.lowercase() }
+                val prot = Glossary.protect(prepared, allNames, from == Lang.TR)
                 if (prot.text != prepared) dbg("isim korundu")
                 translator.translate(prot.text)
                     .addOnSuccessListener { out -> onTranslated(prot.restore(out), stamp, to) }

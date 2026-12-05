@@ -1,7 +1,7 @@
 # Sistem gereksinimleri (minimum)
 
 Kullanıcı tarafı (telefon):
-- Android 8.0 (API 26) veya üstü. Düşürmek mümkün (ML Kit ve Compose API 21'e kadar iner) ama Bluetooth ses yönlendirmesi ve arka plan kuralları 8.0 altında zorlaşır; şimdilik 26.
+- Android 5.0 (API 21) veya üstü (ML Kit ve Compose'un tabanı). API 21 üstü her çağrı sürüm kontrolüyle korunur; CI'da lint (NewApi) bunu denetler. Eski sürümlerde gerçek cihaz testi yapılmadı; Android 8 altında Bluetooth ses yönlendirmesi ve arka plan kuralları Faz 5/7'de ayrıca ele alınacak.
 - Google Play Hizmetleri (Faz 3'te Nearby Connections ve ML Kit için gerekli). Huawei HMS gibi Play'siz telefonlar desteklenmez.
 - İşlemci: ARM (64 bit veya 32 bit). x86 desteklenmez.
 - RAM: 2 GB yeterli olmalı (Faz 6'da ölçülecek).

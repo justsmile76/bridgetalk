@@ -165,6 +165,7 @@ object Glossary {
     // Model bunları bilinmeyen özel isim sayıp olduğu gibi bırakır.
     private val placeholders = listOf(
         "Zorvan", "Kelmir", "Tavrin", "Belsor", "Yumeko", "Drakel", "Mirvan", "Sotrel",
+        "Hanvir", "Pelmor", "Ostrav", "Quelin",
     )
     private const val TR_SUFFIX =
         "(?:ya|ye|yı|yi|yu|yü|nın|nin|nun|nün|dan|den|tan|ten|da|de|ta|te|yla|yle|la|le|ın|in|un|ün|ım|im|um|üm|a|e|ı|i|u|ü)"

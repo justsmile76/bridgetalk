@@ -1,0 +1,70 @@
+package com.bridgetalk.app
+
+import java.util.Locale
+
+/**
+ * Hem isim hem sözcük olan kelimeleri (Barış, Özgür, Hope...) bağlamdan isim olarak yakalar.
+ * Çıktı, [Glossary.protect] ile çeviriden korunacak isimlerdir. Saf Kotlin, birim testlenebilir.
+ */
+object NameDetector {
+    private class Rules(
+        val locale: Locale,
+        val ambiguous: Set<String>,
+        val nameBefore: Set<String>,
+        val wordBefore: Set<String>,
+        val suffixes: Set<String>,
+        val verbs: Set<String>,
+        val verbRegex: Regex?,
+        val colloc: Map<String, List<String>>,
+    )
+
+    private fun parse(src: String, locale: Locale): Rules {
+        val sec = HashMap<String, MutableList<String>>()
+        var cur = ""
+        for (line in src.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+            if (line.startsWith("[")) { cur = line.trim('[', ']'); sec.getOrPut(cur) { mutableListOf() } }
+            else sec.getOrPut(cur) { mutableListOf() }.add(line)
+        }
+        fun words(k: String) = sec[k].orEmpty().flatMap { it.split(Regex("\\s+")) }.map { it.lowercase(locale) }.toSet()
+        return Rules(
+            locale, words("ambiguous"), words("name_before"), words("word_before"), words("suffixes"), words("verbs"),
+            sec["verb_regex"]?.firstOrNull()?.let { Regex(it) },
+            sec["collocation"].orEmpty().associate { l ->
+                val (k, v) = l.split(":", limit = 2)
+                k.trim().lowercase(locale) to v.trim().split(Regex("\\s+")).map { it.lowercase(locale) }
+            },
+        )
+    }
+
+    private val rules = mapOf(
+        "tr" to parse(NameData.TR, Locale.forLanguageTag("tr-TR")),
+        "en" to parse(NameData.EN, Locale.ENGLISH),
+    )
+
+    /** Metindeki, bağlamdan isim sayılan belirsiz kelimeleri (baş harfi büyük) döndürür. */
+    fun detect(text: String, lang: String): List<String> {
+        val r = rules[lang] ?: return emptyList()
+        val raw = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun clean(t: String) = t.trim { !it.isLetter() }.lowercase(r.locale)
+        val toks = raw.map { clean(it) }
+        val found = LinkedHashSet<String>()
+        for (i in toks.indices) {
+            val entry = r.ambiguous.firstOrNull { e ->
+                toks[i] == e || (toks[i].startsWith(e) && toks[i].removePrefix(e).trim('\'', '’') in r.suffixes)
+            } ?: continue
+            val prev = toks.getOrNull(i - 1)
+            val next = toks.getOrNull(i + 1)
+            var score = 0
+            if ((1..2).any { toks.getOrNull(i - it) in r.nameBefore }) score += 2
+            if (prev != null && prev in r.wordBefore) score -= 2
+            if (raw[i].firstOrNull()?.isUpperCase() == true && i > 0) score += 2        // STT büyük harf verdiyse
+            if (raw[i].contains('\'') || raw[i].contains('’')) score += 2                 // Özgür'e gibi
+            if (i == 0 && raw[i].endsWith(",")) score += 2                                // hitap: "Özgür, gel"
+            val subject = i == 0 || prev == "ve" || prev == "and"
+            if (subject && next != null && (next in r.verbs || r.verbRegex?.matches(next) == true)) score += 2
+            if (next != null && r.colloc[entry].orEmpty().any { next.startsWith(it) }) score -= 3
+            if (score >= 2) found.add(entry.replaceFirstChar { it.uppercase(r.locale) })
+        }
+        return found.toList()
+    }
+}
