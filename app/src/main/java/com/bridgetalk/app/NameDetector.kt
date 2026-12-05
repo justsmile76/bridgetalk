@@ -61,7 +61,11 @@ object NameDetector {
             if (raw[i].contains('\'') || raw[i].contains('’')) score += 2                 // Özgür'e gibi
             if (i == 0 && raw[i].endsWith(",")) score += 2                                // hitap: "Özgür, gel"
             val subject = i == 0 || prev == "ve" || prev == "and"
-            if (subject && next != null && (next in r.verbs || r.verbRegex?.matches(next) == true)) score += 2
+            if (subject) {                                                                // fiil sonraki 4 kelimede
+                val ahead = toks.subList(i + 1, minOf(toks.size, i + 5))
+                if (ahead.any { it in r.verbs || r.verbRegex?.matches(it) == true }) score += 2
+            }
+            if (next != null && (next.endsWith("mak") || next.endsWith("mek"))) score -= 3 // "özgür olmak..."
             if (next != null && r.colloc[entry].orEmpty().any { next.startsWith(it) }) score -= 3
             if (score >= 2) found.add(entry.replaceFirstChar { it.uppercase(r.locale) })
         }

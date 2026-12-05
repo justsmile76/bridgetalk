@@ -20,7 +20,7 @@ a e ı i u ü ya ye yı yi yu yü nın nin nun nün ın in un ün da de ta te da
 .*(yor(um|sun|uz|sunuz|lar)?|(d|t)[ıiuü](m|n|k|nız|niz|nuz|nüz|lar|ler)?|m[ıiuü]ş(tır|tı|ti)?|(acak|ecek)(ım|im|sın|sin|ız|iz|sınız|siniz|lar|ler)?)
 [collocation]
 yağmur: yağ
-barış: iste sağla anlaşma
+barış: ist sağla anlaşma
 umut: et ver kes bağla
 özgür: ol bırak
 deniz: kenar
