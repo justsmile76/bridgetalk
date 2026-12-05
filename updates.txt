@@ -21,3 +21,4 @@
 2026-12-05  v0.4.6: minSdk 21; CI lint NewApi; isim algılama (NameData/NameDetector, TR+EN kuralları, testler).
 
 v0.4.7: bozulan isim yer tutucusu bulanık eşleşmeyle geri konur (naber barış -> how are you Barış); daha doğal argo/konuşma kuralları.
+2026-12-05  Karar: başlangıçta bedava yol, yalnızca TR+EN; model/bulut ertelendi (docs/MALIYET.md).

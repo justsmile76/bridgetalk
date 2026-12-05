@@ -28,8 +28,8 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 - minSdk 26 -> 21 (kullanıcı önceliği); CI'da lint NewApi denetimi.
 - İsim algılama altyapısı: `NameData` (dil başına veri), `NameDetector` (bağlam puanlaması), TR+EN kuralları, zıt çift testleri. Yeni dil = yeni veri sabiti.
 
-## Açık karar: büyük model
-Çevrimdışı kalınacak. Seçilen yön: küçük yerel modeli çeviri için değil "isim hakemi" olarak kullanmak. Ayrıntı ve aşamalar: `docs/BUYUK_MODEL_KARARI.md`. Önce bedava kural iyileştirmeleri, sonra A53 ölçümü.
+## Karar (2026-12-05): bedava yol, yalnızca TR+EN
+Başlangıçta yalnızca mevcut hat (ML Kit + Android STT/TTS + kurallar), sıfır harcama. Başka dil ve bulut şimdilik yok. Model/bulut seçenekleri ve maliyetler: `docs/BUYUK_MODEL_KARARI.md`, `docs/MALIYET.md` (gerçek kullanıcı/gelir gelince yeniden bakılır).
 
 ## Bilinen notlar
 - Uygulama kaldırılıp kurulursa Android verisini siler: çeviri modelleri ve hatırlanan yöntem yeniden iner/öğrenilir.
