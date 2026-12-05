@@ -73,3 +73,14 @@ class GlossaryTest {
         assertEquals("merhaba", Glossary.protect("merhaba", emptyList(), true).text)
     }
 }
+
+class GlossaryRestoreTest {
+    @Test fun mangledPlaceholderIsRecovered() {
+        val p = Glossary.protect("naber barış", listOf("Barış"), true)
+        org.junit.Assert.assertEquals("how are you Barış", p.restore("how are you tvan"))
+    }
+    @Test fun intactPlaceholderRestored() {
+        val p = Glossary.protect("barış geldi", listOf("Barış"), true)
+        org.junit.Assert.assertEquals("Barış came", p.restore("Zorvan came"))
+    }
+}
