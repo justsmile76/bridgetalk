@@ -25,3 +25,4 @@ v0.4.7: bozulan isim yer tutucusu bulanık eşleşmeyle geri konur (naber barı�
 2026-12-06  v0.4.8: isim algılamada selamlama hitabı (merhaba/selam/hi/hello Yağmur...) ve konuşma hafızası (bu konuşmada isim sayılan kelime sonraki cümlelerde de isim; Temizle sıfırlar); testler eklendi.
 2026-12-06  v0.4.9: tanıtılan isimler (adım X, my name is X, call me X; zayıf: ben X, I'm X yalnızca baş harf büyükse) listede olmasa da hafızaya alınır ve konuşma boyunca korunur (Temizle sıfırlar); testler eklendi.
 2026-12-06  v0.4.10: toplu isim tanıtma: 'benim adım Ali, onun adı Ayşe', 'buradaki isimler şunlar Ali, Ayşe ve Can', 'the names are Ali and Dawn' -> hepsi hafızaya alınır ve konuşma boyunca korunur.
+2026-12-06  v0.4.11: tanıtma kalıpları genişledi: ismim/ismin/ismi/adım/adın/adı (+ de/da dolgusu, seninkisi/onunki), İngilizce my/your/his/her/its/our/their name is, call him/her, named, he/she is X; ekranda 'Kaydedilen isimler' (Sil ile) ve tanı satırında 'korunan isimler'.

@@ -91,4 +91,28 @@ class NameDetectorTest {
         assertEquals(listOf("Ali", "Dawn"), NameDetector.introduced("the names are Ali and Dawn", "en"))
         assertEquals(listOf("Ali"), NameDetector.introduced("isimler Ali konuşuyoruz", "tr"))
     }
+
+    // v0.4.11: sahiplik biçimleri, dolgu, İngilizce
+    @Test fun trAllPossessives() {
+        assertEquals(listOf("Rıdvan", "Yunus", "Ali"), NameDetector.introduced("benim ismim Rıdvan senin ismin Yunus onun ismi Ali", "tr"))
+        assertEquals(listOf("Yunus"), NameDetector.introduced("onun ismi de Yunus", "tr"))
+        assertEquals(listOf("Rıdvan", "Yunus"), NameDetector.introduced("benim ismim rıdvan seninkisi yunus", "tr"))
+    }
+    @Test fun trNoFalseCaptures() {
+        assertEquals(emptyList<String>(), NameDetector.introduced("senin adın ne", "tr"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("seninki güzel", "tr"))
+    }
+    @Test fun enPossessives() {
+        assertEquals(listOf("Rıdvan", "Yunus"), NameDetector.introduced("my name is Rıdvan, his name is Yunus", "en"))
+        assertEquals(listOf("Dawn", "Ayşe"), NameDetector.introduced("your name is Dawn and her name is Ayşe", "en"))
+        assertEquals(listOf("Yunus"), NameDetector.introduced("its name is Yunus", "en"))
+        assertEquals(listOf("Yunus"), NameDetector.introduced("his name is actually Yunus", "en"))
+        assertEquals(listOf("Yunus"), NameDetector.introduced("you can call him Yunus", "en"))
+    }
+    @Test fun enNoFalseCaptures() {
+        assertEquals(emptyList<String>(), NameDetector.introduced("what is your name", "en"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("he is happy", "en"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("she is Tired", "en"))
+        assertEquals(listOf("Yunus"), NameDetector.introduced("he is Yunus", "en"))
+    }
 }

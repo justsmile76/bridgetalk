@@ -67,7 +67,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     /** Konuşma hafızası: bu konuşmada bağlamdan isim sayılanlar ([clearHistory] ile sıfırlanır). */
     private val sessionNames = LinkedHashSet<String>()
     /** Kişilerin konuşma başında kendini tanıttığı isimler: her cümlede korunur ([clearHistory] ile sıfırlanır). */
-    private val introducedNames = LinkedHashSet<String>()
+    var introducedNames by mutableStateOf(listOf<String>())
+        private set
+    fun removeIntroduced(name: String) { introducedNames = introducedNames - name }
     var protectedNames by mutableStateOf(listOf("Barış"))
         private set
     /** Çeviri modellerinin indirme durumu (ilk açılışta uzun sürebilir). */
@@ -132,7 +134,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     fun clearHistory() {
         history.clear()
         sessionNames.clear()
-        introducedNames.clear()
+        introducedNames = emptyList()
         saveHistory()
     }
 
@@ -581,10 +583,11 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 val lang2 = from.tag.substringBefore('-')
                 val intro = NameDetector.introduced(prepared, lang2)
                 if (intro.isNotEmpty()) dbg("tanıtılan isim: ${intro.joinToString()}")
-                introducedNames.addAll(intro)
+                introducedNames = (introducedNames + intro).distinctBy { it.lowercase() }
                 val allNames = (protectedNames + introducedNames + detected).distinctBy { it.lowercase() }
                 val prot = Glossary.protect(prepared, allNames, from == Lang.TR)
                 if (prot.text != prepared) dbg("isim korundu")
+                dbg("korunan isimler: ${allNames.joinToString().ifEmpty { "-" }}")
                 translator.translate(prot.text)
                     .addOnSuccessListener { out -> onTranslated(prot.restore(out), stamp, to) }
                     .addOnFailureListener {

@@ -195,6 +195,15 @@ private fun NamesSection(vm: TranslateViewModel) {
             )
             Button(onClick = { vm.addName(field); field = "" }, enabled = field.isNotBlank()) { Text("Ekle") }
         }
+        if (vm.introducedNames.isNotEmpty()) {
+            Text("Kaydedilen isimler (bu konuşma)", style = MaterialTheme.typography.labelLarge)
+            vm.introducedNames.forEach { n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(n, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    TextButton(onClick = { vm.removeIntroduced(n) }) { Text("Sil") }
+                }
+            }
+        }
         vm.protectedNames.forEach { n ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(n, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)

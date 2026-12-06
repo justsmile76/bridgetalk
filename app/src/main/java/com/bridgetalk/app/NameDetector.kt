@@ -77,12 +77,30 @@ object NameDetector {
 
     // Tanıtma kalıpları: güçlüler her zaman, zayıflar yalnızca baş harf büyükse ve yaygın sözcük değilse isim alır.
     private val introStrong = mapOf(
-        "tr" to listOf(listOf("adım"), listOf("ismim"), listOf("adı"), listOf("ismi"), listOf("adları"), listOf("benim", "adım"), listOf("benim", "ismim")),
-        "en" to listOf(listOf("name", "is"), listOf("name's"), listOf("call", "me"), listOf("called")),
+        "tr" to (listOf(
+            "ismim", "ismin", "ismi", "ismimiz", "isminiz", "adım", "adın", "adı", "adımız", "adınız", "adları",
+        ).map { listOf(it) }),
+        "en" to listOf(
+            listOf("name", "is"), listOf("name", "was"), listOf("name's"), listOf("name’s"),
+            listOf("call", "me"), listOf("call", "him"), listOf("call", "her"), listOf("call", "them"),
+            listOf("called"), listOf("named"),
+        ),
     )
     private val introWeak = mapOf(
         "tr" to listOf(listOf("ben")),
-        "en" to listOf(listOf("i'm"), listOf("i’m"), listOf("i", "am"), listOf("this", "is")),
+        "en" to listOf(
+            listOf("i'm"), listOf("i’m"), listOf("i", "am"), listOf("this", "is"),
+            listOf("he's"), listOf("he’s"), listOf("she's"), listOf("she’s"), listOf("he", "is"), listOf("she", "is"),
+        ),
+    )
+    // "seninkisi Yunus": yalnızca aynı cümlede isim/ad sözcüğü varsa geçerli (yoksa "seninki güzel" yanlış yakalanır)
+    private val trPossessive = listOf("benimki", "benimkisi", "seninki", "seninkisi", "onunki", "onunkisi", "bizimki", "bizimkisi")
+        .map { listOf(it) }
+    private val trNameWords = setOf("ismim", "ismin", "ismi", "ismimiz", "isminiz", "adım", "adın", "adı", "adımız", "adınız", "isim", "ad")
+    // Kalıp ile isim arasına girebilen dolgu sözcükleri: "onun ismi de Yunus", "his name is actually Yunus"
+    private val introFiller = mapOf(
+        "tr" to setOf("de", "da", "ise", "şu", "bu"),
+        "en" to setOf("actually", "also", "just", "simply"),
     )
     // Toplu liste işaretleri: "isimler şunlar: Ali, Ayşe ve Can", "the names are Ali and Ayşe"
     private val listCue = mapOf(
@@ -94,6 +112,8 @@ object NameDetector {
     private val notNames = setOf(
         "tired", "fine", "good", "great", "sorry", "here", "ready", "happy", "sure", "not", "going", "from", "so", "very",
         "the", "a", "an", "yorgunum", "iyiyim", "hazırım", "buradayım",
+        "ne", "nedir", "neydi", "kim", "nasıl", "ki", "bir", "bu", "şu", "o", "olarak", "değil", "yok", "geçen", "verilen",
+        "konan", "what", "who", "your", "my", "his", "her", "its", "our", "their", "it", "that", "this", "he", "she",
     )
 
     /** Kişinin kendini tanıttığı isimleri döndürür ("adım Rüzgar", "my name is Dawn"); listede olması gerekmez. */
@@ -101,6 +121,7 @@ object NameDetector {
         val loc = if (lang == "tr") Locale.forLanguageTag("tr-TR") else Locale.ENGLISH
         val strong = introStrong[lang] ?: return emptyList()
         val weak = introWeak[lang].orEmpty()
+        val filler = introFiller[lang].orEmpty()
         val raw = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         fun clean(t: String) = t.trim { !it.isLetter() }
         val toks = raw.map { clean(it).lowercase(loc) }
@@ -109,13 +130,16 @@ object NameDetector {
             for (i in toks.indices) for (p in pats) {
                 if (i + p.size >= toks.size) continue
                 if (toks.subList(i, i + p.size) != p) continue
-                val w = clean(raw[i + p.size])
+                var k = i + p.size
+                while (k < toks.size - 1 && toks[k] in filler) k++
+                val w = clean(raw[k])
                 if (w.length < 2 || !w.all { it.isLetter() } || w.lowercase(loc) in notNames) continue
                 if (needCapital && !w.first().isUpperCase()) continue
                 found.add(w.replaceFirstChar { it.uppercase(loc) })
             }
         }
         scan(strong, false)
+        if (lang == "tr" && toks.any { it in trNameWords }) scan(trPossessive, false)
         scan(weak, true)
         // Toplu liste: işaret kelimesinden sonra virgül/ve ile bağlı kelimeler (en çok 8)
         val cues = listCue[lang].orEmpty()
