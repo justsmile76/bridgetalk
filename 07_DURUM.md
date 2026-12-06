@@ -48,7 +48,7 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 - İsim yazım düzeltme: konuşma tanıma bilinen ismi yanlış yazarsa (Radvan, Ridvan) kayıtlı isimle eşleşir (1 harf fark, 5+ harf). Kayıtlı isim yoksa düzeltemez: Ayarlar'dan elle yazımı ekle.
 - Zamir bağlamı (TR->EN): "benim halam iyidir. O konuşkandır" -> "She is talkative". Cinsiyet ipucu: halam/teyze/abla/anne/kız.. (kadın), amca/dayı/abi/baba/oğlum.. (erkek); 4 cümle geçerli, Temizle sıfırlar. İsimlerin cinsiyeti bilinmiyor.
 
-## v0.4.13 (kullanıcı testi bekliyor)
+## v0.4.13-0.4.14 (kullanıcı testi bekliyor)
 - Yazım düzeltme: ünsüz iskeleti aynıysa (en az 4 ünsüz) eşleşir: rudevan/radvan/ridvan -> Rıdvan (kayıtlı isim gerekir).
 - Tanıtma kalıbı: cümlenin tamamı "benim adım X, senin adın Y" / "my name is X, your name is Y" ise ML Kit'e gitmeden kesin çeviri (IntroTemplate). Başka söz de varsa normal çeviri.
 

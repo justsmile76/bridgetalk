@@ -91,6 +91,9 @@ object IntroTemplate {
                 else -> "Bizim adımız ${c.name}"
             }
         }
-        return parts.joinToString(", ") + "."
+        // Birinci parça büyük harfle, sonrakiler küçük harfle başlar: "My name is X, your name is Y."
+        val loc = if (fromTurkish) Locale.ENGLISH else TR
+        return parts.mapIndexed { i, p -> if (i == 0) p else p.replaceFirstChar { it.lowercase(loc) } }
+            .joinToString(", ") + "."
     }
 }
