@@ -10,6 +10,13 @@ class NameMatchTest {
         assertEquals("Rıdvan geldi", NameMatch.canonicalize("Ridvan geldi", names))
         assertEquals("his name is Rıdvan", NameMatch.canonicalize("his name is Redvan", names))
     }
+    @Test fun vowelConfusionIsFixed() {
+        assertEquals("my name is Rıdvan", NameMatch.canonicalize("my name is rudevan", names))
+        assertEquals("Rıdvan geldi", NameMatch.canonicalize("Radvan geldi", names))
+    }
+    @Test fun shortSkeletonStays() {
+        assertEquals("the bears here", NameMatch.canonicalize("the bears here", listOf("Barış")))
+    }
     @Test fun exactAndUnrelatedStay() {
         assertEquals("Rıdvan geldi", NameMatch.canonicalize("Rıdvan geldi", names))
         assertEquals("a random word here", NameMatch.canonicalize("a random word here", names))

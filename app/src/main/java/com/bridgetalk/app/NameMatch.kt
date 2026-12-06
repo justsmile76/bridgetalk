@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * Bilinen bir ismin konuşma tanıma tarafından yanlış yazılmış halini düzeltir ("Radvan" -> "Rıdvan").
- * Türkçe harfler katlanır (ı=i, ö=o...) ve 1 harf farka kadar eşleşir; kısa sözcükler (5 harften az) atlanır.
+ * Türkçe harfler katlanır (ı=i, ö=o...) ve 1 harf farka ya da aynı ünsüz iskeletine (Radvan/Rudevan/Rıdvan) kadar eşleşir; kısa sözcükler (5 harften az) atlanır.
  * Saf Kotlin, birim testlenebilir.
  */
 object NameMatch {
@@ -13,6 +13,9 @@ object NameMatch {
             when (c) { 'ı', 'İ' -> 'i'; 'ö' -> 'o'; 'ü' -> 'u'; 'ş' -> 's'; 'ç' -> 'c'; 'ğ' -> 'g'; else -> c }
         )
     }
+
+    /** Ünlüsüz iskelet: "radvan", "rudevan", "ridvan" -> "rdvn". */
+    private fun skeleton(f: String): String = f.filter { it !in "aeiou" }
 
     /** Levenshtein uzaklığı; [limit] aşılırsa erken [limit]+1 döner. */
     private fun dist(a: String, b: String, limit: Int): Int {
@@ -37,7 +40,11 @@ object NameMatch {
             val w = m.value
             if (w.length < 5) return@replace w
             val fw = fold(w)
-            val hit = known.firstOrNull { (_, f) -> dist(fw, f, 1) <= 1 }
+            val sk = skeleton(fw)
+            // 1 harf fark, ya da ünsüz iskeleti aynı (en az 4 ünsüz): konuşma tanıma ünlüleri sık karıştırır
+            val hit = known.firstOrNull { (_, f) ->
+                dist(fw, f, 1) <= 1 || (sk.length >= 4 && sk == skeleton(f))
+            }
             if (hit != null) hit.first else w
         }
     }

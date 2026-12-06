@@ -578,6 +578,30 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         if (gCur != null) { lastGender = gCur; genderAge = 0 } else genderAge++
         val gender = gCur ?: if (genderAge <= 4) lastGender else null
 
+        // Bilinen ismin yanlış yazımını düzelt ("Radvan" -> "Rıdvan"), sonra isimleri yakala
+        val canon = NameMatch.canonicalize(prepared, protectedNames + introducedNames)
+        if (canon != prepared) dbg("isim yazımı düzeltildi")
+        // Hem isim hem sözcük olanları bağlamdan yakala + kullanıcının listesi
+        val detected = NameDetector.detect(canon, from.tag.substringBefore('-'), sessionNames)
+        sessionNames.addAll(detected)
+        if (detected.isNotEmpty()) dbg("isim bulundu: ${detected.joinToString()}")
+        val lang2 = from.tag.substringBefore('-')
+        val intro = NameDetector.introduced(canon, lang2)
+        if (intro.isNotEmpty()) dbg("tanıtılan isim: ${intro.joinToString()}")
+        introducedNames = (introducedNames + intro).distinctBy { it.lowercase() }
+            .filter { n -> protectedNames.none { it.equals(n, ignoreCase = true) } }
+        val allNames = (protectedNames + introducedNames + detected).distinctBy { it.lowercase() }
+        val prot = Glossary.protect(canon, allNames, from == Lang.TR)
+        if (prot.text != canon) dbg("isim korundu")
+        dbg("korunan isimler: ${allNames.joinToString().ifEmpty { "-" }}")
+        // 3) Cümlenin tamamı tanıtmaysa ("benim adım X, senin adın Y") modele gitmeden kesin çeviri
+        val tpl = IntroTemplate.render(canon, from == Lang.TR, gender)
+        if (tpl != null) {
+            dbg("tanıtma kalıbı: hazır çeviri")
+            onTranslated(tpl, stamp, to)
+            return
+        }
+
         val translator = translatorFor(from, to)
         status = "Çeviri modeli hazırlanıyor (ilk seferde indirilir)..."
         dbg("çeviri: model bekleniyor")
@@ -585,21 +609,6 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
             .addOnSuccessListener {
                 status = "Çevriliyor..."
                 dbg("çeviri: model hazır")
-                // Bilinen ismin yanlış yazımını düzelt ("Radvan" -> "Rıdvan"), sonra isimleri yakala
-                val canon = NameMatch.canonicalize(prepared, protectedNames + introducedNames)
-                if (canon != prepared) dbg("isim yazımı düzeltildi")
-                // Hem isim hem sözcük olanları bağlamdan yakala + kullanıcının listesi
-                val detected = NameDetector.detect(canon, from.tag.substringBefore('-'), sessionNames)
-                sessionNames.addAll(detected)
-                if (detected.isNotEmpty()) dbg("isim bulundu: ${detected.joinToString()}")
-                val lang2 = from.tag.substringBefore('-')
-                val intro = NameDetector.introduced(canon, lang2)
-                if (intro.isNotEmpty()) dbg("tanıtılan isim: ${intro.joinToString()}")
-                introducedNames = (introducedNames + intro).distinctBy { it.lowercase() }
-                val allNames = (protectedNames + introducedNames + detected).distinctBy { it.lowercase() }
-                val prot = Glossary.protect(canon, allNames, from == Lang.TR)
-                if (prot.text != canon) dbg("isim korundu")
-                dbg("korunan isimler: ${allNames.joinToString().ifEmpty { "-" }}")
                 translator.translate(prot.text)
                     .addOnSuccessListener { out ->
                         val res = prot.restore(out)
