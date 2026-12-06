@@ -83,4 +83,12 @@ class NameDetectorTest {
         assertEquals(emptyList<String>(), NameDetector.introduced("this is good", "en"))
         assertEquals(emptyList<String>(), NameDetector.introduced("adım", "tr"))
     }
+
+    // Toplu tanıtma
+    @Test fun thirdPersonAndListIntro() {
+        assertEquals(listOf("Ali", "Ayşe", "Can"), NameDetector.introduced("benim adım Ali onun adı Ayşe şunun adı Can", "tr"))
+        assertEquals(listOf("Ali", "Ayşe", "Can"), NameDetector.introduced("buradaki isimler şunlar Ali, Ayşe ve Can", "tr"))
+        assertEquals(listOf("Ali", "Dawn"), NameDetector.introduced("the names are Ali and Dawn", "en"))
+        assertEquals(listOf("Ali"), NameDetector.introduced("isimler Ali konuşuyoruz", "tr"))
+    }
 }

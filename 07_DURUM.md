@@ -36,6 +36,9 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 ## v0.4.9 (kullanıcı testi bekliyor)
 - Tanıtılan isimler: "adım Rüzgar", "my name is Dawn", "call me Sky" (zayıf: "ben Ayşe", "I'm Mark", yalnızca baş harf büyükse) listede olmasa da konuşma boyunca korunur; Temizle sıfırlar. Kalıcı kişi listesi hâlâ planlı.
 
+## v0.4.10 (kullanıcı testi bekliyor)
+- Toplu tanıtma: "benim adım Ali, onun adı Ayşe", "buradaki isimler şunlar Ali, Ayşe ve Can", "the names are Ali and Dawn" -> tüm isimler hafızaya alınır (konuşma boyunca; Temizle sıfırlar).
+
 ## Karar (2026-12-05): bedava yol, yalnızca TR+EN
 Başlangıçta yalnızca mevcut hat (ML Kit + Android STT/TTS + kurallar), sıfır harcama. Başka dil ve bulut şimdilik yok. Model/bulut seçenekleri ve maliyetler: `docs/BUYUK_MODEL_KARARI.md`, `docs/MALIYET.md` (gerçek kullanıcı/gelir gelince yeniden bakılır).
 

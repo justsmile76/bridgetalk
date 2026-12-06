@@ -77,13 +77,20 @@ object NameDetector {
 
     // Tanıtma kalıpları: güçlüler her zaman, zayıflar yalnızca baş harf büyükse ve yaygın sözcük değilse isim alır.
     private val introStrong = mapOf(
-        "tr" to listOf(listOf("adım"), listOf("ismim"), listOf("benim", "adım"), listOf("benim", "ismim")),
+        "tr" to listOf(listOf("adım"), listOf("ismim"), listOf("adı"), listOf("ismi"), listOf("adları"), listOf("benim", "adım"), listOf("benim", "ismim")),
         "en" to listOf(listOf("name", "is"), listOf("name's"), listOf("call", "me"), listOf("called")),
     )
     private val introWeak = mapOf(
         "tr" to listOf(listOf("ben")),
         "en" to listOf(listOf("i'm"), listOf("i’m"), listOf("i", "am"), listOf("this", "is")),
     )
+    // Toplu liste işaretleri: "isimler şunlar: Ali, Ayşe ve Can", "the names are Ali and Ayşe"
+    private val listCue = mapOf(
+        "tr" to setOf("isimler", "isimleri", "adlar"),
+        "en" to setOf("names"),
+    )
+    private val listFiller = setOf("şunlar", "şunlardır", "şöyle", "bunlar", "are", "is", "these", "the")
+    private val listJoin = setOf("ve", "ile", "and")
     private val notNames = setOf(
         "tired", "fine", "good", "great", "sorry", "here", "ready", "happy", "sure", "not", "going", "from", "so", "very",
         "the", "a", "an", "yorgunum", "iyiyim", "hazırım", "buradayım",
@@ -110,6 +117,24 @@ object NameDetector {
         }
         scan(strong, false)
         scan(weak, true)
+        // Toplu liste: işaret kelimesinden sonra virgül/ve ile bağlı kelimeler (en çok 8)
+        val cues = listCue[lang].orEmpty()
+        for (i in toks.indices) {
+            if (toks[i] !in cues) continue
+            var j = i + 1
+            while (j < toks.size && toks[j] in listFiller) j++
+            var n = 0
+            while (j < toks.size && n < 8) {
+                val w = clean(raw[j])
+                if (toks[j] in listJoin) { j++; continue }
+                if (w.length < 2 || !w.all { it.isLetter() } || toks[j] in notNames) break
+                found.add(w.replaceFirstChar { it.uppercase(loc) })
+                n++
+                val more = raw[j].endsWith(",") || toks.getOrNull(j + 1) in listJoin
+                j++
+                if (!more) break
+            }
+        }
         return found.toList()
     }
 }
