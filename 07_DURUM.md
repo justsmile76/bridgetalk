@@ -28,6 +28,11 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 - minSdk 26 -> 21 (kullanıcı önceliği); CI'da lint NewApi denetimi.
 - İsim algılama altyapısı: `NameData` (dil başına veri), `NameDetector` (bağlam puanlaması), TR+EN kuralları, zıt çift testleri. Yeni dil = yeni veri sabiti.
 
+## v0.4.8 (kullanıcı testi bekliyor)
+- Selamlama sonrası sözcük isim sayılır (merhaba Yağmur, hi Hope); konuşma hafızası: bir kez isim sayılan kelime aynı konuşmada sonraki cümlelerde de isim (olumsuz sinyaller ağır basar; Temizle sıfırlar).
+- Test: "Merhaba Yağmur nasılsın" -> "Hello Yağmur, how are you"; sonra "bunu yağmur söyledi" -> isim korunur; "yağmur yağıyor" -> rain.
+- Planlı: kişi listesi + "Bu bir isim" düzeltmesi; Faz 3'te karşı telefon adı.
+
 ## Karar (2026-12-05): bedava yol, yalnızca TR+EN
 Başlangıçta yalnızca mevcut hat (ML Kit + Android STT/TTS + kurallar), sıfır harcama. Başka dil ve bulut şimdilik yok. Model/bulut seçenekleri ve maliyetler: `docs/BUYUK_MODEL_KARARI.md`, `docs/MALIYET.md` (gerçek kullanıcı/gelir gelince yeniden bakılır).
 

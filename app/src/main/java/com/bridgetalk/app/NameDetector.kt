@@ -41,12 +41,14 @@ object NameDetector {
         "en" to parse(NameData.EN, Locale.ENGLISH),
     )
 
-    /** Metindeki, bağlamdan isim sayılan belirsiz kelimeleri (baş harfi büyük) döndürür. */
-    fun detect(text: String, lang: String): List<String> {
+    /** [known]: bu konuşmada daha önce isim sayılanlar (konuşma hafızası); olumsuz sinyaller yine de ağır basabilir.
+     * Metindeki, bağlamdan isim sayılan belirsiz kelimeleri (baş harfi büyük) döndürür. */
+    fun detect(text: String, lang: String, known: Collection<String> = emptyList()): List<String> {
         val r = rules[lang] ?: return emptyList()
         val raw = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         fun clean(t: String) = t.trim { !it.isLetter() }.lowercase(r.locale)
         val toks = raw.map { clean(it) }
+        val knownLower = known.map { it.lowercase(r.locale) }.toSet()
         val found = LinkedHashSet<String>()
         for (i in toks.indices) {
             val entry = r.ambiguous.firstOrNull { e ->
@@ -55,6 +57,7 @@ object NameDetector {
             val prev = toks.getOrNull(i - 1)
             val next = toks.getOrNull(i + 1)
             var score = 0
+            if (entry in knownLower) score += 2                                           // bu konuşmada isim olarak görüldü
             if ((1..2).any { toks.getOrNull(i - it) in r.nameBefore }) score += 2
             if (prev != null && prev in r.wordBefore) score -= 2
             if (raw[i].firstOrNull()?.isUpperCase() == true && i > 0) score += 2        // STT büyük harf verdiyse

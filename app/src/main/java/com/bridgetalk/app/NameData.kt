@@ -11,7 +11,7 @@ object NameData {
 [ambiguous]
 barış özgür yağmur umut deniz ceren derya sevgi
 [name_before]
-arkadaşım arkadaşımız abim abla ablam kardeşim dayım amcam halam teyzem kuzenim komşum öğretmenim bey hanım sayın adım adı ismi adlı isimli
+arkadaşım arkadaşımız abim abla ablam kardeşim dayım amcam halam teyzem kuzenim komşum öğretmenim bey hanım sayın adım adı ismi adlı isimli merhaba selam günaydın hey
 [word_before]
 bir bu şu o her hiç büyük küçük güzel kötü yeni eski çok az dünya
 [suffixes]
@@ -30,7 +30,7 @@ deniz: kenar
 [ambiguous]
 hope grace joy rose summer april june faith dawn amber ivy
 [name_before]
-friend named called name mr mrs ms dr miss sister brother uncle aunt cousin neighbor teacher mom dad
+friend named called name mr mrs ms dr miss sister brother uncle aunt cousin neighbor teacher mom dad hi hello hey dear
 [word_before]
 the a an my your his her our their this that some any no of with great good little big new old true false
 [suffixes]

@@ -52,4 +52,18 @@ class NameDetectorTest {
         assertEquals(emptyList<String>(), NameDetector.detect("Hola Rosa", "es"))
         assertEquals(emptyList<String>(), tr(""))
     }
+
+    // Selamlama hitabı ve konuşma hafızası
+    @Test fun greetingBeforeIsName() {
+        assertEquals(listOf("Yağmur"), tr("merhaba yağmur nasılsın"))
+        assertEquals(listOf("Hope"), en("hi hope how are you"))
+    }
+    @Test fun sessionMemoryKeepsNameInLaterSentences() {
+        assertEquals(emptyList<String>(), tr("bunu yağmur söyledi bence güzel"))
+        assertEquals(listOf("Yağmur"), NameDetector.detect("bunu yağmur söyledi bence güzel", "tr", listOf("Yağmur")))
+    }
+    @Test fun sessionMemoryDoesNotBreakClearWords() {
+        assertEquals(emptyList<String>(), NameDetector.detect("yağmur yağıyor", "tr", listOf("Yağmur")))
+        assertEquals(emptyList<String>(), NameDetector.detect("özgür olmak istiyorum", "tr", listOf("Özgür")))
+    }
 }
