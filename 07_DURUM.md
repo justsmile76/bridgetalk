@@ -52,6 +52,9 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 - Yazım düzeltme: ünsüz iskeleti aynıysa (en az 4 ünsüz) eşleşir: rudevan/radvan/ridvan -> Rıdvan (kayıtlı isim gerekir).
 - Tanıtma kalıbı: cümlenin tamamı "benim adım X, senin adın Y" / "my name is X, your name is Y" ise ML Kit'e gitmeden kesin çeviri (IntroTemplate). Başka söz de varsa normal çeviri.
 
+## Karar (2026-12-06): model/bulut kararı sonraya
+İsim/zamir sorunu için cihazda ~2,5 GB model (hakem) veya bulut modeli seçenekleri konuşuldu; karar sonraya bırakıldı. Şimdilik kural tabanlı v0.4.14 + elle isim listesi. Ayrıntı: docs/BUYUK_MODEL_KARARI.md, docs/MALIYET.md.
+
 ## Karar (2026-12-05): bedava yol, yalnızca TR+EN
 Başlangıçta yalnızca mevcut hat (ML Kit + Android STT/TTS + kurallar), sıfır harcama. Başka dil ve bulut şimdilik yok. Model/bulut seçenekleri ve maliyetler: `docs/BUYUK_MODEL_KARARI.md`, `docs/MALIYET.md` (gerçek kullanıcı/gelir gelince yeniden bakılır).
 
