@@ -33,6 +33,9 @@ Android 16 telefonda Türkçe ve English çalıştı ("Hi Mommy" -> "Merhaba ann
 - Test: "Merhaba Yağmur nasılsın" -> "Hello Yağmur, how are you"; sonra "bunu yağmur söyledi" -> isim korunur; "yağmur yağıyor" -> rain.
 - Planlı: kişi listesi + "Bu bir isim" düzeltmesi; Faz 3'te karşı telefon adı.
 
+## v0.4.9 (kullanıcı testi bekliyor)
+- Tanıtılan isimler: "adım Rüzgar", "my name is Dawn", "call me Sky" (zayıf: "ben Ayşe", "I'm Mark", yalnızca baş harf büyükse) listede olmasa da konuşma boyunca korunur; Temizle sıfırlar. Kalıcı kişi listesi hâlâ planlı.
+
 ## Karar (2026-12-05): bedava yol, yalnızca TR+EN
 Başlangıçta yalnızca mevcut hat (ML Kit + Android STT/TTS + kurallar), sıfır harcama. Başka dil ve bulut şimdilik yok. Model/bulut seçenekleri ve maliyetler: `docs/BUYUK_MODEL_KARARI.md`, `docs/MALIYET.md` (gerçek kullanıcı/gelir gelince yeniden bakılır).
 

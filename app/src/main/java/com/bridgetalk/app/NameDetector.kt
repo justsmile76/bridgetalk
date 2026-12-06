@@ -74,4 +74,42 @@ object NameDetector {
         }
         return found.toList()
     }
+
+    // Tanıtma kalıpları: güçlüler her zaman, zayıflar yalnızca baş harf büyükse ve yaygın sözcük değilse isim alır.
+    private val introStrong = mapOf(
+        "tr" to listOf(listOf("adım"), listOf("ismim"), listOf("benim", "adım"), listOf("benim", "ismim")),
+        "en" to listOf(listOf("name", "is"), listOf("name's"), listOf("call", "me"), listOf("called")),
+    )
+    private val introWeak = mapOf(
+        "tr" to listOf(listOf("ben")),
+        "en" to listOf(listOf("i'm"), listOf("i’m"), listOf("i", "am"), listOf("this", "is")),
+    )
+    private val notNames = setOf(
+        "tired", "fine", "good", "great", "sorry", "here", "ready", "happy", "sure", "not", "going", "from", "so", "very",
+        "the", "a", "an", "yorgunum", "iyiyim", "hazırım", "buradayım",
+    )
+
+    /** Kişinin kendini tanıttığı isimleri döndürür ("adım Rüzgar", "my name is Dawn"); listede olması gerekmez. */
+    fun introduced(text: String, lang: String): List<String> {
+        val loc = if (lang == "tr") Locale.forLanguageTag("tr-TR") else Locale.ENGLISH
+        val strong = introStrong[lang] ?: return emptyList()
+        val weak = introWeak[lang].orEmpty()
+        val raw = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun clean(t: String) = t.trim { !it.isLetter() }
+        val toks = raw.map { clean(it).lowercase(loc) }
+        val found = LinkedHashSet<String>()
+        fun scan(pats: List<List<String>>, needCapital: Boolean) {
+            for (i in toks.indices) for (p in pats) {
+                if (i + p.size >= toks.size) continue
+                if (toks.subList(i, i + p.size) != p) continue
+                val w = clean(raw[i + p.size])
+                if (w.length < 2 || !w.all { it.isLetter() } || w.lowercase(loc) in notNames) continue
+                if (needCapital && !w.first().isUpperCase()) continue
+                found.add(w.replaceFirstChar { it.uppercase(loc) })
+            }
+        }
+        scan(strong, false)
+        scan(weak, true)
+        return found.toList()
+    }
 }

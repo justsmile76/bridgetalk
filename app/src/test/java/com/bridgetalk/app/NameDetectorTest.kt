@@ -66,4 +66,21 @@ class NameDetectorTest {
         assertEquals(emptyList<String>(), NameDetector.detect("yağmur yağıyor", "tr", listOf("Yağmur")))
         assertEquals(emptyList<String>(), NameDetector.detect("özgür olmak istiyorum", "tr", listOf("Özgür")))
     }
+
+    // Tanıtma kalıpları
+    @Test fun introductionCapturesAnyName() {
+        assertEquals(listOf("Rüzgar"), NameDetector.introduced("adım rüzgar", "tr"))
+        assertEquals(listOf("Rüzgar"), NameDetector.introduced("benim adım Rüzgar", "tr"))
+        assertEquals(listOf("Dawn"), NameDetector.introduced("my name is Dawn", "en"))
+        assertEquals(listOf("Sky"), NameDetector.introduced("please call me Sky", "en"))
+    }
+    @Test fun weakIntroNeedsCapital() {
+        assertEquals(listOf("Ayşe"), NameDetector.introduced("ben Ayşe", "tr"))
+        assertEquals(listOf("Mark"), NameDetector.introduced("I'm Mark", "en"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("ben geldim", "tr"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("I'm tired", "en"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("I'm Tired", "en"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("this is good", "en"))
+        assertEquals(emptyList<String>(), NameDetector.introduced("adım", "tr"))
+    }
 }
